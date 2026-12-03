@@ -5,60 +5,108 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- La pagina ha già le sue 4 lingue: niente traduzione automatica del browser -->
   <meta name="google" content="notranslate" />
-  <title>Visit Gubbio · La guida di Gubbio sul tuo telefono</title>
-  <meta name="description" content="Visit Gubbio è l'app per scoprire Gubbio: mappa, luoghi, itinerari, eventi, ristoranti, hotel e storia della città." />
+  <title>Visit Gubbio · L'app di Gubbio fatta da eugubini</title>
+  <meta name="description" content="Visit Gubbio è l'app gratuita per scoprire Gubbio: mappa, luoghi, itinerari, eventi, ristoranti, hotel e storia della città, in 4 lingue." />
+  <meta name="theme-color" content="#162b3d" />
   <link rel="canonical" href="https://visitgubbio.eu/" />
   <link rel="icon" type="image/png" href="img/logo-app.png" />
-  <meta property="og:title" content="Visit Gubbio" />
-  <meta property="og:description" content="Scopri. Vivi. Ricorda. L'app per visitare Gubbio." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Visit Gubbio · L'app di Gubbio fatta da eugubini" />
+  <meta property="og:description" content="Scopri. Vivi. Ricorda. L'app gratuita per visitare Gubbio." />
   <meta property="og:image" content="https://visitgubbio.eu/img/logo-app.png" />
   <meta property="og:url" content="https://visitgubbio.eu/" />
   <script>document.documentElement.className += " js";</script>
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"WebSite","name":"Visit Gubbio","url":"https://visitgubbio.eu/","inLanguage":"it"}
+  {"@context":"https://schema.org","@type":"MobileApplication","name":"Visit Gubbio","operatingSystem":"iOS, Android","applicationCategory":"TravelApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"url":"https://visitgubbio.eu/","inLanguage":["it","en","de","fr"]}
   </script>
-  <link rel="stylesheet" href="home.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,600;0,700;1,600;1,700&display=swap" />
+  <link rel="stylesheet" href="site.css" />
 </head>
 <body>
-  <main class="page">
 
-    <div class="lang-switch enter" style="--d: 0ms" role="group" aria-label="Language">
-      <button type="button" data-lang="it">IT</button>
-      <button type="button" data-lang="en">EN</button>
-      <button type="button" data-lang="de">DE</button>
-      <button type="button" data-lang="fr">FR</button>
-    </div>
-
-    <section class="hero enter" style="--d: 60ms">
-      <!-- Patrocinio del Comune: in alto a destra, fuori dal flusso della pagina -->
-      <a class="patrocinio" href="https://www.comune.gubbio.pg.it/" target="_blank" rel="noopener">
-        <span data-i18n="patronage">Con il patrocinio di</span>
-        <img src="img/patrocinio-comune-gubbio.png" width="140" height="90" alt="Comune di Gubbio" />
+  <!-- ====================================================== Barra in alto -->
+  <header class="nav" id="top">
+    <div class="nav-inner">
+      <a class="brand" href="#top" aria-label="Visit Gubbio">
+        <img src="img/logo-app.png" width="40" height="41" alt="" />
+        <span>Visit <em>Gubbio</em></span>
       </a>
-      <img class="logo" src="img/logo-app.png" width="296" height="303" alt="Visit Gubbio" />
-      <h1 class="enter" style="--d: 260ms" data-i18n="heroTitle">Gubbio, a portata di mano</h1>
-      <p class="subtitle enter" style="--d: 360ms" data-i18n="heroText">L'app per visitare la città: cosa vedere, dove mangiare, dove dormire e cosa succede oggi, tutto in un unico posto.</p>
-
-      <div class="stores enter" style="--d: 460ms">
-        <!-- I link si impostano in cima a home.js -->
-        <a class="store" id="store-ios" target="_blank" rel="noopener">
-          <span class="store-small" data-store-label></span>
-          <span class="store-name">App Store</span>
-        </a>
-        <a class="store" id="store-android" target="_blank" rel="noopener">
-          <span class="store-small" data-store-label></span>
-          <span class="store-name">Google Play</span>
-        </a>
+      <nav class="nav-links" aria-label="Menu">
+        <a href="#funzioni" data-i18n="navFeatures">L'app</a>
+        <a href="chi-siamo.html" data-i18n="navAbout">Chi siamo</a>
+        <a href="sponsor.html" data-i18n="navSponsor">Sostenitori</a>
+        <a href="#contatti" data-i18n="navContact">Contatti</a>
+      </nav>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" data-lang="it">IT</button>
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="de">DE</button>
+        <button type="button" data-lang="fr">FR</button>
       </div>
+    </div>
+  </header>
 
-      <a class="hero-contact enter" style="--d: 560ms" href="#contatti">
-        <span data-i18n="heroContact">Hai bisogno di noi? Contattaci</span>
-        <span class="arrow-down" aria-hidden="true">↓</span>
-      </a>
+  <main>
+    <!-- ==================================================== Hero -->
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-text">
+          <a class="patrocinio enter" style="--d: 0ms" href="https://www.comune.gubbio.pg.it/" target="_blank" rel="noopener">
+            <img src="img/patrocinio-comune-gubbio.png" width="70" height="45" alt="Comune di Gubbio" />
+            <span data-i18n="patronage">Con il patrocinio del Comune di Gubbio</span>
+          </a>
+          <h1 class="enter" style="--d: 80ms">
+            <span data-i18n="heroTitle">L'app di Gubbio</span>
+            <em data-i18n="heroTitle2">fatta da eugubini</em>
+          </h1>
+          <p class="lead enter" style="--d: 160ms" data-i18n="heroText">Cosa vedere, dove mangiare, dove dormire e cosa succede oggi in città: tutto in un'unica app, gratuita e in 4 lingue.</p>
+
+          <div class="stores enter" style="--d: 240ms">
+            <!-- I link si impostano in cima a home.js -->
+            <a class="store" id="store-ios" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.3.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.8-1.1-2.8-4.2zM13.9 5.1c.7-.9 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>
+              <span class="store-txt"><span class="store-small" data-store-label></span><span class="store-name">App Store</span></span>
+            </a>
+            <a class="store" id="store-android" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.6 2.2c-.2.2-.3.6-.3 1v17.6c0 .4.1.8.3 1l9.8-9.8L3.6 2.2zm10.8 10.8 2.9 2.9-11.6 6.6 8.7-9.5zm0-2-8.7-9.5 11.6 6.6-2.9 2.9zm4.1-1.8 3 1.7c.9.5.9 1.3 0 1.8l-3 1.7-3.1-2.6 3.1-2.6z"/></svg>
+              <span class="store-txt"><span class="store-small" data-store-label></span><span class="store-name">Google Play</span></span>
+            </a>
+          </div>
+
+          <div class="qr enter" style="--d: 320ms">
+            <img src="img/qr-visitgubbio.svg" width="88" height="88" alt="QR code visitgubbio.eu" />
+            <p data-i18n="qrText">Sei al computer? Inquadra il codice con il telefono.</p>
+          </div>
+        </div>
+
+        <!-- Ventaglio di telefoni, come nei manifesti -->
+        <div class="hero-phones enter" style="--d: 200ms" aria-hidden="true">
+          <div class="phone phone-left"><img src="img/screens/login.webp" alt="" width="540" height="1065" /></div>
+          <div class="phone phone-right"><img src="img/screens/eventi.webp" alt="" width="540" height="1065" /></div>
+          <div class="phone phone-center"><img src="img/screens/home.webp" alt="" width="540" height="1065" /></div>
+        </div>
+      </div>
     </section>
 
-    <section class="features" aria-labelledby="features-title">
-      <h2 id="features-title" class="reveal" data-i18n="featuresTitle">Cosa trovi nell'app</h2>
+    <!-- ==================================================== Fascia muro -->
+    <section class="band">
+      <div class="band-inner reveal">
+        <p class="eyebrow" data-i18n="tagline">Scopri. Vivi. Ricorda.</p>
+        <h2><span data-i18n="bandTitle">Vivi Gubbio</span> <em data-i18n="bandTitle2">come un eugubino</em></h2>
+        <ul class="stats">
+          <li><strong>4</strong><span data-i18n="stat1">lingue</span></li>
+          <li><strong>24/7</strong><span data-i18n="stat2">eventi aggiornati ogni giorno</span></li>
+          <li><strong>0 €</strong><span data-i18n="stat3">gratis, anche senza account</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ==================================================== Funzioni -->
+    <section class="section" id="funzioni" aria-labelledby="features-title">
+      <p class="eyebrow center reveal" data-i18n="featuresEyebrow">Dentro l'app</p>
+      <h2 id="features-title" class="section-title reveal" data-i18n="featuresTitle">Cosa trovi nell'app</h2>
       <ul class="feature-grid">
         <li class="reveal" style="--d: 0ms">
           <button type="button" class="feature" data-feature="1">
@@ -68,7 +116,7 @@
             <span class="more"><span data-i18n="more">Scopri di più</span> <span aria-hidden="true">→</span></span>
           </button>
         </li>
-        <li class="reveal" style="--d: 90ms">
+        <li class="reveal" style="--d: 80ms">
           <button type="button" class="feature" data-feature="2">
             <img src="img/palazzo.png" width="96" height="96" alt="" />
             <h3 data-i18n="f2Title">Luoghi da visitare</h3>
@@ -76,7 +124,7 @@
             <span class="more"><span data-i18n="more">Scopri di più</span> <span aria-hidden="true">→</span></span>
           </button>
         </li>
-        <li class="reveal" style="--d: 180ms">
+        <li class="reveal" style="--d: 160ms">
           <button type="button" class="feature" data-feature="3">
             <img src="img/anfiteatro.png" width="96" height="96" alt="" />
             <h3 data-i18n="f3Title">Itinerari</h3>
@@ -92,7 +140,7 @@
             <span class="more"><span data-i18n="more">Scopri di più</span> <span aria-hidden="true">→</span></span>
           </button>
         </li>
-        <li class="reveal" style="--d: 90ms">
+        <li class="reveal" style="--d: 80ms">
           <button type="button" class="feature" data-feature="5">
             <img src="img/crescia.png" width="96" height="96" alt="" />
             <h3 data-i18n="f5Title">Mangiare e dormire</h3>
@@ -100,7 +148,7 @@
             <span class="more"><span data-i18n="more">Scopri di più</span> <span aria-hidden="true">→</span></span>
           </button>
         </li>
-        <li class="reveal" style="--d: 180ms">
+        <li class="reveal" style="--d: 160ms">
           <button type="button" class="feature" data-feature="6">
             <img src="img/san_francesco.png" width="96" height="96" alt="" />
             <h3 data-i18n="f6Title">Storia</h3>
@@ -111,48 +159,50 @@
       </ul>
     </section>
 
-    <a class="sponsor-banner reveal" href="sponsor.html">
-      <div>
+    <!-- ==================================================== Schermate -->
+    <section class="screens" aria-labelledby="screens-title">
+      <div class="screens-head">
+        <p class="eyebrow center reveal" data-i18n="screensEyebrow">Le schermate</p>
+        <h2 id="screens-title" class="section-title reveal" data-i18n="screensTitle">Tutta Gubbio in un'app</h2>
+      </div>
+      <div class="screens-row reveal">
+        <figure><div class="phone"><img src="img/screens/itinerari.webp" alt="" width="540" height="1065" loading="lazy" /></div><figcaption data-i18n="scr1">Itinerari</figcaption></figure>
+        <figure><div class="phone"><img src="img/screens/menu.webp" alt="" width="540" height="1065" loading="lazy" /></div><figcaption data-i18n="scr2">Tutte le sezioni</figcaption></figure>
+        <figure><div class="phone"><img src="img/screens/eventi.webp" alt="" width="540" height="1065" loading="lazy" /></div><figcaption data-i18n="scr3">Eventi</figcaption></figure>
+        <figure><div class="phone"><img src="img/screens/storia.webp" alt="" width="540" height="1065" loading="lazy" /></div><figcaption data-i18n="scr4">Storia</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- ==================================================== Sostenitori e chi siamo -->
+    <section class="section duo-cards">
+      <a class="card-link card-dark reveal" href="sponsor.html">
+        <p class="eyebrow" data-i18n="sponsorEyebrow">Sostenitori</p>
         <h2 data-i18n="sponsorTitle">Grazie a chi crede in Gubbio</h2>
         <p data-i18n="sponsorText">Questo progetto è reso possibile dagli sponsor e dalle attività del territorio che ogni giorno scelgono di sostenerlo.</p>
-      </div>
-      <span class="banner-cta"><span data-i18n="sponsorCta">Scopri chi ci sostiene</span> <span aria-hidden="true">→</span></span>
-    </a>
-
-    <a class="about-banner reveal" href="chi-siamo.html">
-      <div class="banner-faces" aria-hidden="true"><span>👨‍💻</span><span>👨‍🔧</span></div>
-      <div>
+        <span class="card-cta"><span data-i18n="sponsorCta">Scopri chi ci sostiene</span> <span aria-hidden="true">→</span></span>
+      </a>
+      <a class="card-link card-light reveal" style="--d: 100ms" href="chi-siamo.html">
+        <p class="eyebrow" data-i18n="aboutEyebrow">Il progetto</p>
         <h2 data-i18n="aboutTitle">Chi siamo</h2>
         <p data-i18n="aboutText">Due ragazzi di Gubbio, una città da raccontare.</p>
-      </div>
-      <span class="about-cta"><span data-i18n="aboutCta">Conoscici</span> <span aria-hidden="true">→</span></span>
-    </a>
+        <span class="card-cta"><span data-i18n="aboutCta">Conoscici</span> <span aria-hidden="true">→</span></span>
+      </a>
+    </section>
 
-    <section class="contacts" id="contatti" aria-labelledby="contacts-title">
-      <div class="contact-hero reveal">
-        <div class="faces" aria-hidden="true">
-          <span class="face face-left">🙂</span>
-          <span class="face face-main">👋</span>
-          <span class="face face-right">😊</span>
-        </div>
-        <h2 id="contacts-title" data-i18n="contactHello">Ciao! Siamo qui per te</h2>
-        <p data-i18n="contactIntro">Visit Gubbio nasce dalla passione per la nostra città. Ci farà un enorme piacere sentirti: scrivici quando vuoi!</p>
-      </div>
+    <!-- ==================================================== Contatti -->
+    <section class="section contacts" id="contatti" aria-labelledby="contacts-title">
+      <p class="eyebrow center reveal" data-i18n="navContact">Contatti</p>
+      <h2 id="contacts-title" class="section-title reveal" data-i18n="contactHello">Ciao! Siamo qui per te</h2>
+      <p class="section-lead reveal" data-i18n="contactIntro">Visit Gubbio nasce dalla passione per la nostra città. Ci farà un enorme piacere sentirti: scrivici quando vuoi!</p>
 
       <div class="invite-grid">
         <article class="invite reveal" style="--d: 0ms">
-          <div class="invite-head">
-            <span class="invite-icon icon-join" aria-hidden="true">🤝</span>
-            <h3 data-i18n="contactJoinTitle">Diventa nostro collaboratore</h3>
-          </div>
+          <h3 data-i18n="contactJoinTitle">Diventa nostro collaboratore</h3>
           <p data-i18n="contactJoinText">Hai un locale, una bottega, un agriturismo o una storia da raccontare su Gubbio? Entra a far parte di Visit Gubbio e aiutaci a far conoscere la città a chi la visita.</p>
           <a class="btn" data-mail-subject="contactSubjectJoin" data-i18n="contactWrite">Scrivici un'email</a>
         </article>
-        <article class="invite reveal" style="--d: 110ms">
-          <div class="invite-head">
-            <span class="invite-icon icon-help" aria-hidden="true">🙋</span>
-            <h3 data-i18n="contactHelpTitle">Domande o problemi?</h3>
-          </div>
+        <article class="invite reveal" style="--d: 100ms">
+          <h3 data-i18n="contactHelpTitle">Domande o problemi?</h3>
           <p data-i18n="contactHelpText">Qualcosa non funziona o hai un'idea per migliorare l'app? Scrivici: ti rispondiamo volentieri e il più presto possibile.</p>
           <a class="btn" data-mail-subject="contactSubjectHelp" data-i18n="contactWrite">Scrivici un'email</a>
         </article>
@@ -165,19 +215,26 @@
         </div>
         <button type="button" class="btn-outline" id="copy-email" data-i18n="contactCopy">Copia indirizzo</button>
       </div>
-
-      <p class="thanks reveal" data-i18n="contactThanks">Grazie di cuore per aver scelto Visit Gubbio</p>
     </section>
+  </main>
 
-    <footer class="footer">
-      <p class="tagline">Visit Gubbio · <span data-i18n="tagline">Scopri. Vivi. Ricorda.</span></p>
-      <nav>
+  <!-- ==================================================== Piè di pagina -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="img/logo-app.png" width="64" height="66" alt="Visit Gubbio" />
+        <p class="tagline" data-i18n="tagline">Scopri. Vivi. Ricorda.</p>
+      </div>
+      <nav class="footer-links" aria-label="Link utili">
+        <a href="chi-siamo.html" data-i18n="navAbout">Chi siamo</a>
+        <a href="sponsor.html" data-i18n="navSponsor">Sostenitori</a>
+        <a href="mailto:info@visitgubbio.eu">info@visitgubbio.eu</a>
         <a href="privacy-policy.html" data-i18n="privacy">Privacy</a>
-        <span aria-hidden="true">·</span>
         <a href="terms.html" data-i18n="terms">Termini e condizioni</a>
       </nav>
-    </footer>
-  </main>
+    </div>
+    <p class="copyright">© 2026 Visit Gubbio · <span data-i18n="rights">Tutti i diritti riservati</span></p>
+  </footer>
 
   <!-- Finestra di dettaglio delle funzionalità -->
   <dialog id="feature-dialog" aria-labelledby="dialog-title">
