@@ -22,6 +22,13 @@
   // Per tornare a mostrare in automatico tutte quelle dell'app: var ONLY_THESE = [];
   var ONLY_THESE = ["focolare", "terzo tempo", "contessa"];
 
+  // Sostenitori che non sono schede dell'app (aziende, negozi fuori
+  // dall'elenco): si aggiungono qui a mano. Campi: nome, image_url,
+  // sito_web e descrizione (facoltativi).
+  var EXTRA = [
+    { id: "extra-sima", nome: "SIMA", image_url: "img/sponsor/sima.png" }
+  ];
+
   var TEXTS = {
     it: {
       title: "I nostri sostenitori · Visit Gubbio",
@@ -207,7 +214,7 @@
     initial.textContent = (sponsor.nome || "?").trim().charAt(0).toUpperCase();
     box.appendChild(initial);
 
-    var src = safeUrl(sponsor.image_url);
+    var src = /^img\//.test(sponsor.image_url || "") ? sponsor.image_url : safeUrl(sponsor.image_url);
     if (src) {
       var img = document.createElement("img");
       img.alt = "";
@@ -368,9 +375,11 @@
   loadSponsors().then(function (rows) {
     sponsors = rows
       .filter(function (row) { return row.nome && row.nome.trim() && isShown(row.nome); })
+      .concat(EXTRA)
       .sort(function (a, b) { return a.nome.localeCompare(b.nome, "it"); });
     return loadTranslations(current);
   }).catch(function () {
-    loadFailed = true;
+    sponsors = EXTRA.slice();
+    if (!sponsors.length) loadFailed = true;
   }).then(render);
 })();
