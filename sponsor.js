@@ -26,7 +26,7 @@
   // dall'elenco): si aggiungono qui a mano. Campi: nome, image_url,
   // sito_web e descrizione (facoltativi).
   var EXTRA = [
-    { id: "extra-sima", nome: "SIMA", image_url: "img/sponsor/sima.png" }
+    { id: "extra-sima", nome: "SIMA", image_url: "img/sponsor/sima.png", sito_web: "https://www.simafossato.it" }
   ];
 
   var TEXTS = {
