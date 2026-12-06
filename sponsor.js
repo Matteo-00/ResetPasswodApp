@@ -14,13 +14,15 @@
     { table: "ristoranti" },
     { table: "bar" },
     { table: "hotel" },
-    { table: "luoghi", filter: "&tipo=eq.agriturismo" }
+    // agriturismi, B&B, street food, botteghe e impianti sportivi
+    { table: "luoghi", filter: "&tipo=in.(agriturismo,bnb,streetfood,negozio,sport)" }
   ];
   var EMAIL = "info@visitgubbio.eu";
 
-  // Mostra solo le attività il cui nome contiene una di queste parole.
-  // Per tornare a mostrare in automatico tutte quelle dell'app: var ONLY_THESE = [];
-  var ONLY_THESE = ["focolare", "terzo tempo", "contessa"];
+  // Vuoto = si vedono in automatico tutte le attività dell'app.
+  // Per mostrarne solo alcune, scrivi qui parole del loro nome,
+  // es. ["focolare", "terzo tempo"].
+  var ONLY_THESE = [];
 
   // Sostenitori che non sono schede dell'app (aziende, negozi fuori
   // dall'elenco): si aggiungono qui a mano. Campi: nome, image_url,
