@@ -162,8 +162,34 @@
 
   // ------------------------------------------------------------ invio
   // ---------- anteprima email (stesso testo che parte davvero) ----------
+  // strutture con lo stesso indirizzo email (ricevono un'unica email)
+  function stessaEmail(r) {
+    return rows.filter(function (x) {
+      return x.email.toLowerCase() === r.email.toLowerCase() && (x.stato === "da_inviare" || x.stato === "inviata");
+    }).sort(function (a, b) { return a.nome.localeCompare(b.nome, "it"); });
+  }
+
+  // un id per indirizzo email: la funzione aggiunge da sola le altre strutture
+  function unaPerEmail(list) {
+    var visti = new Set();
+    return list.filter(function (r) {
+      var k = r.email.toLowerCase();
+      if (visti.has(k)) return false;
+      visti.add(k);
+      return true;
+    }).map(function (r) { return r.id; });
+  }
+
+  function nomiGruppo(r) {
+    var g = stessaEmail(r);
+    if (g.length < 2) return '"' + r.nome + '"';
+    return '"' + g.map(function (x) { return x.nome; }).join('", "') + '" (stessa email, un\'unica email)';
+  }
+
   async function preview(r) {
-    var promemoria = !!r && r.invii > 0;
+    var gruppo = r ? stessaEmail(r) : [];
+    if (r && !gruppo.length) gruppo = [r];
+    var promemoria = gruppo.some(function (x) { return x.invii > 0; });
     $("pv-from").textContent = "Visit Gubbio <info@visitgubbio.eu>";
     $("pv-to").textContent = r ? r.email : "(email della struttura)";
     $("pv-subject").textContent = "…";
@@ -171,7 +197,7 @@
     $("preview").hidden = false;
     try {
       var res = await db.functions.invoke("gestione-attivita", {
-        body: { azione: "anteprima_invito", nome: r ? r.nome : "", promemoria: promemoria },
+        body: { azione: "anteprima_invito", nomi: gruppo.map(function (x) { return x.nome; }), promemoria: promemoria },
       });
       if (res.error) throw res.error;
       $("pv-subject").textContent = res.data.subject;
@@ -190,7 +216,8 @@
 
   async function send(ids, label) {
     if (sending || !ids.length) return;
-    if (!confirm(label + "\n\nVerranno inviate " + ids.length + " email da info@visitgubbio.eu.")) return;
+    if (!confirm(label + "\n\nVerranno inviate " + ids.length + " email da info@visitgubbio.eu " +
+      "(chi ha più strutture riceve un'unica email con tutte).")) return;
     sending = true;
     $("send-all-btn").disabled = true;
     $("send-selected-btn").disabled = true;
@@ -238,14 +265,14 @@
   }
 
   $("send-all-btn").addEventListener("click", function () {
-    var ids = rows.filter(function (r) { return r.stato === "da_inviare"; }).map(function (r) { return r.id; });
+    var ids = unaPerEmail(rows.filter(function (r) { return r.stato === "da_inviare"; }));
     send(ids, 'Inviare l\'invito a tutte le strutture "Da inviare"?');
   });
 
   $("send-selected-btn").addEventListener("click", function () {
-    var ids = rows.filter(function (r) {
+    var ids = unaPerEmail(rows.filter(function (r) {
       return selected.has(r.id) && (r.stato === "da_inviare" || r.stato === "inviata");
-    }).map(function (r) { return r.id; });
+    }));
     if (!ids.length) {
       toast("Tra i selezionati non c'è nessuno a cui inviare (chi ha risposto o non vuole essere contattato viene saltato).", true);
       return;
@@ -360,6 +387,14 @@
     if (r.telefono) info.appendChild(document.createTextNode(" · " + r.telefono));
     li.appendChild(info);
 
+    var altre = rows.filter(function (x) {
+      return x.id !== r.id && x.email.toLowerCase() === r.email.toLowerCase();
+    }).map(function (x) { return x.nome; });
+    if (altre.length) {
+      li.appendChild(el("p", "card-meta same-mail",
+        "Stessa email di: " + altre.join(", ") + " · ricevono un'unica email insieme"));
+    }
+
     if (r.ultima_inviata_at) {
       li.appendChild(el("p", "card-meta",
         "Ultimo invio " + fmtDate(r.ultima_inviata_at) + " (" + days(r.ultima_inviata_at) + " gg fa) · " +
@@ -375,10 +410,10 @@
       actions.appendChild(b);
     }
     if (r.stato === "da_inviare") {
-      action("Invia", "primary", function () { send([r.id], 'Inviare l\'invito a "' + r.nome + '"?'); });
+      action("Invia", "primary", function () { send([r.id], "Inviare l'invito a " + nomiGruppo(r) + "?"); });
     }
     if (r.stato === "inviata") {
-      action("Rimanda", "primary", function () { send([r.id], 'Rimandare l\'invito a "' + r.nome + '"? Arriva come "Promemoria".'); });
+      action("Rimanda", "primary", function () { send([r.id], "Rimandare l'invito a " + nomiGruppo(r) + '? Arriva come "Promemoria".'); });
     }
     if (r.stato !== "risposto") {
       action("Ha risposto", "ok", function () { update(r, { stato: "risposto", risposto_at: new Date().toISOString() }); });
