@@ -55,6 +55,7 @@
       <div class="send-row">
         <button type="button" class="btn primary big" id="send-all-btn">Invia a tutti i "Da inviare"</button>
         <button type="button" class="btn" id="send-selected-btn" disabled>Invia / rimanda ai selezionati</button>
+        <button type="button" class="btn" id="preview-btn">Vedi anteprima email</button>
       </div>
       <p class="limit-note" id="limit-note">
         Massimo 80 inviti al giorno (limite di Resend): se ce ne sono di più, le altre partono domani
@@ -103,6 +104,22 @@
 
     <footer class="foot">Visit Gubbio · area riservata agli amministratori</footer>
   </main>
+
+  <!-- Anteprima email -->
+  <div class="modal" id="preview" hidden>
+    <div class="modal-box" role="dialog" aria-label="Anteprima email">
+      <div class="modal-head">
+        <strong>Anteprima email</strong>
+        <button type="button" class="btn small ghost" id="pv-close">Chiudi</button>
+      </div>
+      <div class="pv-meta">
+        <div><b>Da:</b> <span id="pv-from"></span></div>
+        <div><b>A:</b> <span id="pv-to"></span></div>
+        <div><b>Oggetto:</b> <span id="pv-subject"></span></div>
+      </div>
+      <iframe id="pv-frame" title="Anteprima email" sandbox></iframe>
+    </div>
+  </div>
 
   <div class="toast" id="toast" hidden></div>
 

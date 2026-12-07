@@ -161,6 +161,33 @@
   }
 
   // ------------------------------------------------------------ invio
+  // ---------- anteprima email (stesso testo che parte davvero) ----------
+  async function preview(r) {
+    var promemoria = !!r && r.invii > 0;
+    $("pv-from").textContent = "Visit Gubbio <info@visitgubbio.eu>";
+    $("pv-to").textContent = r ? r.email : "(email della struttura)";
+    $("pv-subject").textContent = "…";
+    $("pv-frame").srcdoc = "<p style='font-family:sans-serif;color:#736c64;padding:24px'>Caricamento…</p>";
+    $("preview").hidden = false;
+    try {
+      var res = await db.functions.invoke("gestione-attivita", {
+        body: { azione: "anteprima_invito", nome: r ? r.nome : "", promemoria: promemoria },
+      });
+      if (res.error) throw res.error;
+      $("pv-subject").textContent = res.data.subject;
+      $("pv-frame").srcdoc = '<meta charset="utf-8"><body style="margin:0">' + res.data.html + "</body>";
+    } catch (e) {
+      $("preview").hidden = true;
+      toast("Anteprima non disponibile: " + (e.message || e), true);
+    }
+  }
+  $("pv-close").addEventListener("click", function () { $("preview").hidden = true; });
+  $("preview").addEventListener("click", function (e) { if (e.target === $("preview")) $("preview").hidden = true; });
+  $("preview-btn").addEventListener("click", function () {
+    var first = rows.filter(function (r) { return r.stato === "da_inviare"; })[0] || rows[0];
+    preview(first || null);
+  });
+
   async function send(ids, label) {
     if (sending || !ids.length) return;
     if (!confirm(label + "\n\nVerranno inviate " + ids.length + " email da info@visitgubbio.eu.")) return;
@@ -368,6 +395,7 @@
         update(r, { stato: r.invii > 0 ? "inviata" : "da_inviare", risposto_at: null });
       });
     }
+    action("Vedi email", "", function () { preview(r); });
     action("Elimina", "ghost", function () { remove(r); });
     li.appendChild(actions);
     return li;
