@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="it" class="notranslate" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="google" content="notranslate" />
+  <title>Reports · Visit Gubbio</title>
+  <link rel="icon" type="image/png" href="../img/logo-app.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@600;700&display=swap" />
+  <link rel="stylesheet" href="reports.css" />
+</head>
+<body>
+
+  <!-- ====================== ACCESSO ====================== -->
+  <main class="login" id="login-view">
+    <img class="login-logo" src="../img/logo-app.png" width="148" height="152" alt="Visit Gubbio" />
+    <h1>Area riservata</h1>
+    <p class="restricted">
+      Questa pagina è riservata agli <strong>amministratori di Visit Gubbio</strong>.
+      Se sei arrivato qui per caso, puoi tornare alla <a href="../">home</a>.
+    </p>
+    <form id="login-form" autocomplete="on">
+      <label>Email
+        <input type="email" id="login-email" autocomplete="username" required />
+      </label>
+      <label>Password
+        <input type="password" id="login-password" autocomplete="current-password" required />
+      </label>
+      <button type="submit" class="btn primary" id="login-btn">Accedi</button>
+      <p class="form-error" id="login-error" hidden></p>
+    </form>
+  </main>
+
+  <!-- ====================== GESTIONE ====================== -->
+  <main class="app" id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <img src="../img/logo-app.png" width="40" height="41" alt="" />
+        <div>
+          <h1>Inviti alle strutture</h1>
+          <p class="who" id="who"></p>
+        </div>
+      </div>
+      <button type="button" class="btn ghost" id="logout-btn">Esci</button>
+    </header>
+
+    <!-- Contatori (si toccano per filtrare) -->
+    <section class="stats" id="stats"></section>
+
+    <!-- Invio -->
+    <section class="panel send-panel">
+      <div class="send-row">
+        <button type="button" class="btn primary big" id="send-all-btn">Invia a tutti i "Da inviare"</button>
+        <button type="button" class="btn" id="send-selected-btn" disabled>Invia / rimanda ai selezionati</button>
+      </div>
+      <p class="limit-note" id="limit-note">
+        Massimo 80 inviti al giorno (limite di Resend): se ce ne sono di più, le altre partono domani
+        premendo di nuovo il bottone.
+      </p>
+      <div class="progress" id="progress" hidden>
+        <div class="bar"><span id="progress-bar"></span></div>
+        <p id="progress-text"></p>
+      </div>
+    </section>
+
+    <!-- Filtri -->
+    <section class="panel filters">
+      <input type="search" id="search" placeholder="Cerca per nome o email…" />
+      <div class="chips" id="type-chips"></div>
+      <div class="select-row">
+        <label class="check"><input type="checkbox" id="select-all" /> Seleziona tutti quelli in elenco</label>
+        <span id="count-label"></span>
+      </div>
+    </section>
+
+    <!-- Elenco -->
+    <ul class="list" id="list"></ul>
+    <p class="empty" id="empty" hidden>Nessuna struttura con questi filtri.</p>
+
+    <!-- Aggiunta / importazione -->
+    <details class="panel add-panel">
+      <summary>Aggiungi o importa strutture</summary>
+      <form id="add-form" class="add-form">
+        <input id="add-nome" placeholder="Nome della struttura" required />
+        <select id="add-tipo"></select>
+        <input id="add-email" type="email" placeholder="Email" required />
+        <input id="add-telefono" placeholder="Telefono (facoltativo)" />
+        <button type="submit" class="btn">Aggiungi</button>
+      </form>
+      <p class="hint">
+        Oppure incolla un elenco: una struttura per riga, con i campi separati da
+        <strong>;</strong> o da tabulazione (copiato da Excel) in quest'ordine:
+        <code>nome; tipo; email; telefono; indirizzo; sito</code>. La prima riga può essere
+        l'intestazione. Le email già presenti vengono saltate.
+      </p>
+      <textarea id="import-text" rows="6" placeholder="Agriturismo Il Poggio; agriturismo; info@ilpoggio.it; 075 1234567"></textarea>
+      <button type="button" class="btn" id="import-btn">Importa elenco</button>
+      <p class="hint" id="import-result"></p>
+    </details>
+
+    <footer class="foot">Visit Gubbio · area riservata agli amministratori</footer>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="reports.js"></script>
+</body>
+</html>

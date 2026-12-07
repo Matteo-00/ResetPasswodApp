@@ -1,0 +1,443 @@
+// ============================================================
+// VISIT GUBBIO — /reports: inviti alle strutture (solo admin)
+// I dati stanno nella tabella inviti_strutture: il database li mostra
+// e li fa modificare SOLO agli admin. Le email partono dalla funzione
+// "gestione-attivita" (azione "invita"), che ricontrolla che chi la
+// chiama sia admin.
+// ============================================================
+
+(function () {
+  var SUPABASE_URL = "https://kcoglivbakjyxszoruka.supabase.co";
+  var SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb2dsaXZiYWtqeXhzem9ydWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwNDA0NTcsImV4cCI6MjA4ODYxNjQ1N30.ICFTE2V6Y62BjT2gagazjLvyW8RZIZUji_D575hC5sY";
+  var PER_CHIAMATA = 25; // stesso valore di INVITI_PER_CHIAMATA nella funzione
+
+  var TIPI = {
+    agriturismo: { label: "Agriturismo", color: "#6f9a24" },
+    hotel: { label: "Hotel", color: "#00838f" },
+    bnb: { label: "B&B", color: "#00695c" },
+    affittacamere: { label: "Affittacamere", color: "#8d6e63" },
+    casa_vacanze: { label: "Casa vacanze", color: "#3f51b5" },
+    campeggio: { label: "Campeggio", color: "#2e7d32" },
+    altro: { label: "Altro", color: "#78716c" }
+  };
+
+  // Stati mostrati (quelli "in attesa" dipendono dai giorni passati)
+  var STATI = {
+    da_inviare: { label: "Da inviare", cls: "s-todo" },
+    in_corso: { label: "Inviata · in corso", cls: "s-sent" },
+    attesa7: { label: "Nessuna risposta · 7 gg", cls: "s-wait7" },
+    attesa15: { label: "Nessuna risposta · 15 gg", cls: "s-wait15" },
+    risposto: { label: "Ha risposto", cls: "s-ok" },
+    non_contattare: { label: "Non contattare", cls: "s-stop" }
+  };
+
+  var db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true }
+  });
+
+  var rows = [];
+  var selected = new Set();
+  var filterStato = null;
+  var filterTipo = null;
+  var sending = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ------------------------------------------------------------ utilità
+  function toast(text, isError) {
+    var t = $("toast");
+    t.textContent = text;
+    t.className = "toast" + (isError ? " error" : "");
+    t.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.hidden = true; }, 4200);
+  }
+
+  function days(iso) {
+    return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : 0;
+  }
+
+  function statoDi(r) {
+    if (r.stato !== "inviata") return r.stato;
+    var d = days(r.ultima_inviata_at);
+    return d >= 15 ? "attesa15" : d >= 7 ? "attesa7" : "in_corso";
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    return String(d.getDate()).padStart(2, "0") + "/" +
+      String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+  }
+
+  function tipoNorm(t) {
+    var v = String(t || "").toLowerCase().trim();
+    if (/agri/.test(v)) return "agriturismo";
+    if (/b\s*&\s*b|bed|breakfast|^bnb$/.test(v)) return "bnb";
+    if (/hotel|albergo|resid/.test(v)) return "hotel";
+    if (/affitta/.test(v)) return "affittacamere";
+    if (/casa|vacanz|appart/.test(v)) return "casa_vacanze";
+    if (/camp/.test(v)) return "campeggio";
+    return TIPI[v] ? v : "altro";
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // ------------------------------------------------------------ accesso
+  async function showApp(user) {
+    // Solo gli admin: il ruolo si legge dalla tabella utenti.
+    var res = await db.from("utenti").select("ruolo").eq("id", user.id).maybeSingle();
+    if (!res.data || res.data.ruolo !== "admin") {
+      await db.auth.signOut();
+      showLogin("Il tuo account non è un amministratore: questa pagina è riservata agli admin di Visit Gubbio.");
+      return;
+    }
+    $("who").textContent = user.email;
+    $("login-view").hidden = true;
+    $("app-view").hidden = false;
+    await load();
+  }
+
+  function showLogin(error) {
+    $("app-view").hidden = true;
+    $("login-view").hidden = false;
+    $("login-error").hidden = !error;
+    $("login-error").textContent = error || "";
+  }
+
+  $("login-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    $("login-btn").disabled = true;
+    var res = await db.auth.signInWithPassword({
+      email: $("login-email").value.trim(),
+      password: $("login-password").value
+    });
+    $("login-btn").disabled = false;
+    if (res.error) {
+      showLogin("Email o password non corrette.");
+      return;
+    }
+    $("login-password").value = "";
+    showApp(res.data.user);
+  });
+
+  $("logout-btn").addEventListener("click", async function () {
+    await db.auth.signOut();
+    rows = [];
+    showLogin();
+  });
+
+  // ------------------------------------------------------------ dati
+  async function load() {
+    var res = await db.from("inviti_strutture").select("*").order("nome");
+    if (res.error) {
+      toast("Errore nel caricare l'elenco: " + res.error.message, true);
+      return;
+    }
+    rows = res.data || [];
+    render();
+  }
+
+  async function update(r, values) {
+    var res = await db.from("inviti_strutture").update(values).eq("id", r.id);
+    if (res.error) { toast("Errore: " + res.error.message, true); return; }
+    Object.assign(r, values);
+    render();
+  }
+
+  async function remove(r) {
+    if (!confirm('Eliminare "' + r.nome + '" dall\'elenco?')) return;
+    var res = await db.from("inviti_strutture").delete().eq("id", r.id);
+    if (res.error) { toast("Errore: " + res.error.message, true); return; }
+    rows = rows.filter(function (x) { return x.id !== r.id; });
+    selected.delete(r.id);
+    render();
+  }
+
+  // ------------------------------------------------------------ invio
+  async function send(ids, label) {
+    if (sending || !ids.length) return;
+    if (!confirm(label + "\n\nVerranno inviate " + ids.length + " email da info@visitgubbio.eu.")) return;
+    sending = true;
+    $("send-all-btn").disabled = true;
+    $("send-selected-btn").disabled = true;
+    $("progress").hidden = false;
+    var done = 0;
+    var stopped = "";
+    for (var i = 0; i < ids.length; i += PER_CHIAMATA) {
+      var chunk = ids.slice(i, i + PER_CHIAMATA);
+      setProgress(done, ids.length);
+      try {
+        var res = await db.functions.invoke("gestione-attivita", {
+          body: { azione: "invita", ids: chunk }
+        });
+        var data = res.data || {};
+        if (res.error) {
+          var msg = res.error.message;
+          try { msg = (await res.error.context.json()).error || msg; } catch (e) {}
+          stopped = msg;
+          break;
+        }
+        done += data.inviate || 0;
+        if (data.limite_raggiunto) {
+          stopped = "Limite di oggi raggiunto (" + data.limite + " inviti). Le altre partono domani: premi di nuovo il bottone.";
+          break;
+        }
+      } catch (e) {
+        stopped = String(e && e.message || e);
+        break;
+      }
+      // piccola pausa tra un gruppo e l'altro
+      await new Promise(function (r) { setTimeout(r, 1200); });
+    }
+    setProgress(done, ids.length);
+    $("progress-text").textContent = "Inviate " + done + " email su " + ids.length + "." + (stopped ? " " + stopped : "");
+    sending = false;
+    selected.clear();
+    await load();
+    if (stopped) toast(stopped, !/Limite/.test(stopped));
+    else toast("Fatto: inviate " + done + " email.");
+  }
+
+  function setProgress(done, total) {
+    $("progress-bar").style.width = (total ? Math.round(done * 100 / total) : 0) + "%";
+    $("progress-text").textContent = "Invio in corso… " + done + " / " + total;
+  }
+
+  $("send-all-btn").addEventListener("click", function () {
+    var ids = rows.filter(function (r) { return r.stato === "da_inviare"; }).map(function (r) { return r.id; });
+    send(ids, 'Inviare l\'invito a tutte le strutture "Da inviare"?');
+  });
+
+  $("send-selected-btn").addEventListener("click", function () {
+    var ids = rows.filter(function (r) {
+      return selected.has(r.id) && (r.stato === "da_inviare" || r.stato === "inviata");
+    }).map(function (r) { return r.id; });
+    if (!ids.length) {
+      toast("Tra i selezionati non c'è nessuno a cui inviare (chi ha risposto o non vuole essere contattato viene saltato).", true);
+      return;
+    }
+    send(ids, "Inviare (o rimandare) l'invito alle strutture selezionate?\nA chi l'ha già ricevuto arriva come \"Promemoria\".");
+  });
+
+  // ------------------------------------------------------------ filtri
+  function visible() {
+    var q = $("search").value.trim().toLowerCase();
+    return rows.filter(function (r) {
+      if (filterStato && statoDi(r) !== filterStato) return false;
+      if (filterTipo && tipoNorm(r.tipo) !== filterTipo) return false;
+      if (q && (r.nome + " " + r.email).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+
+  $("search").addEventListener("input", render);
+  $("select-all").addEventListener("change", function () {
+    visible().forEach(function (r) {
+      if ($("select-all").checked) selected.add(r.id); else selected.delete(r.id);
+    });
+    render();
+  });
+
+  // ------------------------------------------------------------ disegno
+  function render() {
+    renderStats();
+    renderTypeChips();
+    var list = visible();
+    var ul = $("list");
+    ul.textContent = "";
+    list.forEach(function (r) { ul.appendChild(card(r)); });
+    $("empty").hidden = list.length > 0;
+    $("count-label").textContent = list.length + " in elenco · " + selected.size + " selezionati";
+    $("select-all").checked = list.length > 0 && list.every(function (r) { return selected.has(r.id); });
+    var todo = rows.filter(function (r) { return r.stato === "da_inviare"; }).length;
+    $("send-all-btn").textContent = 'Invia a tutti i "Da inviare" (' + todo + ")";
+    $("send-all-btn").disabled = sending || !todo;
+    $("send-selected-btn").disabled = sending || !selected.size;
+    $("send-selected-btn").textContent = "Invia / rimanda ai selezionati (" + selected.size + ")";
+  }
+
+  function renderStats() {
+    var box = $("stats");
+    box.textContent = "";
+    var counts = { tutti: rows.length };
+    Object.keys(STATI).forEach(function (k) { counts[k] = 0; });
+    rows.forEach(function (r) { counts[statoDi(r)]++; });
+    [["tutti", "Totale", "s-all"]].concat(Object.keys(STATI).map(function (k) {
+      return [k, STATI[k].label, STATI[k].cls];
+    })).forEach(function (s) {
+      var b = el("button", "stat " + s[2] + ((filterStato === s[0] || (!filterStato && s[0] === "tutti")) ? " active" : ""));
+      b.type = "button";
+      b.appendChild(el("strong", null, String(counts[s[0]])));
+      b.appendChild(el("span", null, s[1]));
+      b.addEventListener("click", function () {
+        filterStato = s[0] === "tutti" || filterStato === s[0] ? null : s[0];
+        render();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function renderTypeChips() {
+    var box = $("type-chips");
+    box.textContent = "";
+    var present = {};
+    rows.forEach(function (r) { present[tipoNorm(r.tipo)] = (present[tipoNorm(r.tipo)] || 0) + 1; });
+    Object.keys(TIPI).filter(function (k) { return present[k]; }).forEach(function (k) {
+      var c = el("button", "chip" + (filterTipo === k ? " active" : ""), TIPI[k].label + " · " + present[k]);
+      c.type = "button";
+      c.style.setProperty("--c", TIPI[k].color);
+      c.addEventListener("click", function () {
+        filterTipo = filterTipo === k ? null : k;
+        render();
+      });
+      box.appendChild(c);
+    });
+  }
+
+  function card(r) {
+    var tipo = TIPI[tipoNorm(r.tipo)];
+    var stato = STATI[statoDi(r)];
+    var li = el("li", "card");
+    li.style.setProperty("--c", tipo.color);
+
+    var top = el("div", "card-top");
+    var cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = selected.has(r.id);
+    cb.setAttribute("aria-label", "Seleziona " + r.nome);
+    cb.addEventListener("change", function () {
+      if (cb.checked) selected.add(r.id); else selected.delete(r.id);
+      render();
+    });
+    top.appendChild(cb);
+    var title = el("div", "card-title");
+    title.appendChild(el("h3", null, r.nome));
+    var tags = el("div", "tags");
+    tags.appendChild(el("span", "type-tag", tipo.label));
+    tags.appendChild(el("span", "state-tag " + stato.cls, stato.label));
+    title.appendChild(tags);
+    top.appendChild(title);
+    li.appendChild(top);
+
+    var info = el("p", "card-info");
+    var a = el("a", null, r.email);
+    a.href = "mailto:" + r.email;
+    info.appendChild(a);
+    if (r.telefono) info.appendChild(document.createTextNode(" · " + r.telefono));
+    li.appendChild(info);
+
+    if (r.ultima_inviata_at) {
+      li.appendChild(el("p", "card-meta",
+        "Ultimo invio " + fmtDate(r.ultima_inviata_at) + " (" + days(r.ultima_inviata_at) + " gg fa) · " +
+        r.invii + (r.invii === 1 ? " invio" : " invii") +
+        (r.risposto_at ? " · risposto il " + fmtDate(r.risposto_at) : "")));
+    }
+
+    var actions = el("div", "actions");
+    function action(label, cls, fn) {
+      var b = el("button", "btn small " + (cls || ""), label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      actions.appendChild(b);
+    }
+    if (r.stato === "da_inviare") {
+      action("Invia", "primary", function () { send([r.id], 'Inviare l\'invito a "' + r.nome + '"?'); });
+    }
+    if (r.stato === "inviata") {
+      action("Rimanda", "primary", function () { send([r.id], 'Rimandare l\'invito a "' + r.nome + '"? Arriva come "Promemoria".'); });
+    }
+    if (r.stato !== "risposto") {
+      action("Ha risposto", "ok", function () { update(r, { stato: "risposto", risposto_at: new Date().toISOString() }); });
+    }
+    if (r.stato !== "non_contattare") {
+      action("Non contattare", "stop", function () {
+        if (confirm('"' + r.nome + '" non riceverà più email da questa pagina. Confermi?')) {
+          update(r, { stato: "non_contattare" });
+        }
+      });
+    }
+    if (r.stato === "risposto" || r.stato === "non_contattare") {
+      action("Ripristina", "", function () {
+        update(r, { stato: r.invii > 0 ? "inviata" : "da_inviare", risposto_at: null });
+      });
+    }
+    action("Elimina", "ghost", function () { remove(r); });
+    li.appendChild(actions);
+    return li;
+  }
+
+  // ------------------------------------------------------------ aggiunta
+  Object.keys(TIPI).forEach(function (k) {
+    var o = el("option", null, TIPI[k].label);
+    o.value = k;
+    $("add-tipo").appendChild(o);
+  });
+
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  $("add-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var email = $("add-email").value.trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) { toast("Email non valida", true); return; }
+    var res = await db.from("inviti_strutture").insert({
+      nome: $("add-nome").value.trim(),
+      tipo: $("add-tipo").value,
+      email: email,
+      telefono: $("add-telefono").value.trim() || null,
+      fonte: "manuale"
+    }).select().single();
+    if (res.error) {
+      toast(res.error.code === "23505" ? "Questa email è già nell'elenco" : "Errore: " + res.error.message, true);
+      return;
+    }
+    rows.push(res.data);
+    rows.sort(function (a, b) { return a.nome.localeCompare(b.nome, "it"); });
+    $("add-form").reset();
+    render();
+    toast("Aggiunta: " + res.data.nome);
+  });
+
+  $("import-btn").addEventListener("click", async function () {
+    var lines = $("import-text").value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var known = new Set(rows.map(function (r) { return r.email.toLowerCase(); }));
+    var nuove = [];
+    var scartate = 0;
+    lines.forEach(function (line) {
+      var f = line.split(line.indexOf("\t") !== -1 ? "\t" : ";").map(function (x) {
+        return x.trim().replace(/^"|"$/g, "");
+      });
+      var email = (f[2] || "").toLowerCase();
+      if (!EMAIL_RE.test(email) || !f[0]) { scartate++; return; } // anche l'intestazione
+      if (known.has(email)) { scartate++; return; }
+      known.add(email);
+      nuove.push({
+        nome: f[0], tipo: tipoNorm(f[1]), email: email,
+        telefono: f[3] || null, indirizzo: f[4] || null, sito: f[5] || null,
+        fonte: "importazione"
+      });
+    });
+    if (!nuove.length) {
+      $("import-result").textContent = "Nessuna struttura nuova da importare (" + scartate + " righe saltate).";
+      return;
+    }
+    var res = await db.from("inviti_strutture").insert(nuove);
+    if (res.error) { toast("Errore: " + res.error.message, true); return; }
+    $("import-result").textContent = "Importate " + nuove.length + " strutture" +
+      (scartate ? " (" + scartate + " righe saltate: intestazione, email mancanti o già presenti)." : ".");
+    $("import-text").value = "";
+    await load();
+  });
+
+  // ------------------------------------------------------------ avvio
+  db.auth.getSession().then(function (res) {
+    var user = res.data.session && res.data.session.user;
+    if (user) showApp(user); else showLogin();
+  });
+})();
