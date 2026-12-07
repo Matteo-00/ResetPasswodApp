@@ -422,7 +422,7 @@
       fonte: "manuale"
     }).select().single();
     if (res.error) {
-      toast(res.error.code === "23505" ? "Questa email è già nell'elenco" : "Errore: " + res.error.message, true);
+      toast(res.error.code === "23505" ? "Questa struttura è già nell'elenco" : "Errore: " + res.error.message, true);
       return;
     }
     rows.push(res.data);
@@ -434,7 +434,9 @@
 
   $("import-btn").addEventListener("click", async function () {
     var lines = $("import-text").value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-    var known = new Set(rows.map(function (r) { return r.email.toLowerCase(); }));
+    // stessa email ammessa per strutture diverse: si salta solo email + nome già presenti
+    var key = function (email, nome) { return email.toLowerCase() + "|" + String(nome).toLowerCase(); };
+    var known = new Set(rows.map(function (r) { return key(r.email, r.nome); }));
     var nuove = [];
     var scartate = 0;
     lines.forEach(function (line) {
@@ -443,8 +445,8 @@
       });
       var email = (f[2] || "").toLowerCase();
       if (!EMAIL_RE.test(email) || !f[0]) { scartate++; return; } // anche l'intestazione
-      if (known.has(email)) { scartate++; return; }
-      known.add(email);
+      if (known.has(key(email, f[0]))) { scartate++; return; }
+      known.add(key(email, f[0]));
       nuove.push({
         nome: f[0], tipo: tipoNorm(f[1]), email: email,
         telefono: f[3] || null, indirizzo: f[4] || null, sito: f[5] || null,
