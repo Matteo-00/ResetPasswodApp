@@ -11,6 +11,7 @@
   var SUPABASE_ANON_KEY =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb2dsaXZiYWtqeXhzem9ydWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwNDA0NTcsImV4cCI6MjA4ODYxNjQ1N30.ICFTE2V6Y62BjT2gagazjLvyW8RZIZUji_D575hC5sY";
   var PER_CHIAMATA = 25; // stesso valore di INVITI_PER_CHIAMATA nella funzione
+  var LIMITE_GIORNO = 60; // stesso valore di LIMITE_INVITI_GIORNO nella funzione
 
   var TIPI = {
     agriturismo: { label: "Agriturismo", color: "#6f9a24" },
@@ -214,9 +215,52 @@
     preview(first || null);
   });
 
+  // ---------- conteggi del giorno (ora italiana) ----------
+  var giornoRoma = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome" });
+  function oggi(iso) { return !!iso && giornoRoma.format(new Date(iso)) === giornoRoma.format(new Date()); }
+
+  // email (indirizzi) già invitate oggi
+  function inviateOggi() {
+    var s = new Set();
+    rows.forEach(function (r) { if (oggi(r.ultima_inviata_at)) s.add(r.email.toLowerCase()); });
+    return s.size;
+  }
+  function restanoOggi() { return Math.max(0, LIMITE_GIORNO - inviateOggi()); }
+
+  // indirizzi bloccati: una delle loro strutture ha risposto o ha detto NO
+  function bloccate() {
+    var s = new Set();
+    rows.forEach(function (r) {
+      if (r.stato === "risposto" || r.stato === "non_contattare") s.add(r.email.toLowerCase());
+    });
+    return s;
+  }
+  // un id per ogni indirizzo ancora da invitare, in ordine alfabetico
+  function daInvitare() {
+    var b = bloccate();
+    return unaPerEmail(rows.filter(function (r) {
+      return r.stato === "da_inviare" && !b.has(r.email.toLowerCase());
+    }));
+  }
+
+  function msgLimite() {
+    return "Per oggi hai già inviato " + LIMITE_GIORNO + " inviti, il massimo giornaliero " +
+      "(serve a non finire nello spam). Domani potrai inviare i prossimi " + LIMITE_GIORNO + ".";
+  }
+
   async function send(ids, label) {
     if (sending || !ids.length) return;
-    if (!confirm(label + "\n\nVerranno inviate " + ids.length + " email da info@visitgubbio.eu " +
+    var restano = restanoOggi();
+    if (restano === 0) { alert(msgLimite()); return; }
+    var avviso = "";
+    if (ids.length > restano) {
+      avviso = "\n\nOggi ne puoi inviare ancora " + restano + " (massimo " + LIMITE_GIORNO +
+        " al giorno): partono le prime " + restano + ", le altre " + (ids.length - restano) + " domani.";
+      ids = ids.slice(0, restano);
+    }
+    label += avviso;
+    if (sending || !ids.length) return;
+    if (!confirm(label + "\n\nPartono ora " + ids.length + " email da info@visitgubbio.eu " +
       "(chi ha più strutture riceve un'unica email con tutte).")) return;
     sending = true;
     $("send-all-btn").disabled = true;
@@ -240,7 +284,7 @@
         }
         done += data.inviate || 0;
         if (data.limite_raggiunto) {
-          stopped = "Limite di oggi raggiunto (" + data.limite + " inviti). Le altre partono domani: premi di nuovo il bottone.";
+          stopped = msgLimite();
           break;
         }
       } catch (e) {
@@ -251,12 +295,14 @@
       await new Promise(function (r) { setTimeout(r, 1200); });
     }
     setProgress(done, ids.length);
-    $("progress-text").textContent = "Inviate " + done + " email su " + ids.length + "." + (stopped ? " " + stopped : "");
     sending = false;
     selected.clear();
     await load();
-    if (stopped) toast(stopped, !/Limite/.test(stopped));
-    else toast("Fatto: inviate " + done + " email.");
+    var fine = "Inviate " + done + " email. Le trovi in \"Inviata · in corso\" con la data di invio.";
+    if (!stopped && restanoOggi() === 0) stopped = msgLimite();
+    $("progress-text").textContent = fine + (stopped ? " " + stopped : "");
+    if (stopped && !/Per oggi/.test(stopped)) toast(stopped, true);
+    else toast(fine);
   }
 
   function setProgress(done, total) {
@@ -265,8 +311,9 @@
   }
 
   $("send-all-btn").addEventListener("click", function () {
-    var ids = unaPerEmail(rows.filter(function (r) { return r.stato === "da_inviare"; }));
-    send(ids, 'Inviare l\'invito a tutte le strutture "Da inviare"?');
+    var ids = daInvitare();
+    var n = Math.min(ids.length, restanoOggi());
+    send(ids, "Inviare l'invito alle prossime " + n + " strutture \"Da inviare\" (in ordine alfabetico)?");
   });
 
   $("send-selected-btn").addEventListener("click", function () {
@@ -310,11 +357,32 @@
     $("empty").hidden = list.length > 0;
     $("count-label").textContent = list.length + " in elenco · " + selected.size + " selezionati";
     $("select-all").checked = list.length > 0 && list.every(function (r) { return selected.has(r.id); });
-    var todo = rows.filter(function (r) { return r.stato === "da_inviare"; }).length;
-    $("send-all-btn").textContent = 'Invia a tutti i "Da inviare" (' + todo + ")";
-    $("send-all-btn").disabled = sending || !todo;
+    renderSendInfo();
     $("send-selected-btn").disabled = sending || !selected.size;
     $("send-selected-btn").textContent = "Invia / rimanda ai selezionati (" + selected.size + ")";
+  }
+
+  function renderSendInfo() {
+    var todo = daInvitare().length;            // indirizzi ancora da invitare
+    var fatte = inviateOggi();
+    var restano = restanoOggi();
+    var ora = Math.min(todo, restano);
+    var btn = $("send-all-btn");
+    if (!todo) btn.textContent = "Nessun invito da inviare";
+    else if (!restano) btn.textContent = "Per oggi hai finito (" + LIMITE_GIORNO + "/" + LIMITE_GIORNO + ")";
+    else btn.textContent = "Invia i prossimi " + ora + " (max " + LIMITE_GIORNO + " al giorno)";
+    btn.disabled = sending || !todo || !restano;
+
+    var giorni = todo ? Math.ceil(Math.max(0, todo - restano) / LIMITE_GIORNO) + (restano ? 1 : 0) : 0;
+    if (!restano && todo) giorni = Math.ceil(todo / LIMITE_GIORNO);
+    var box = $("send-info");
+    box.textContent = "";
+    function riga(html) { var p = el("p"); p.innerHTML = html; box.appendChild(p); }
+    riga("<strong>Oggi:</strong> " + fatte + " / " + LIMITE_GIORNO + " inviti inviati" +
+      (restano ? " · ne puoi inviare ancora <strong>" + restano + "</strong>" : " · <strong>limite raggiunto, riprova domani</strong>"));
+    riga("<strong>Da invitare:</strong> " + todo + " email" +
+      (todo ? " · al ritmo di " + LIMITE_GIORNO + " al giorno finisci in circa <strong>" + giorni +
+        (giorni === 1 ? " giorno" : " giorni") + "</strong>" : " · hai invitato tutti 🎉"));
   }
 
   function renderStats() {
@@ -397,7 +465,7 @@
 
     if (r.ultima_inviata_at) {
       li.appendChild(el("p", "card-meta",
-        "Ultimo invio " + fmtDate(r.ultima_inviata_at) + " (" + days(r.ultima_inviata_at) + " gg fa) · " +
+        "Ultimo invio " + fmtDate(r.ultima_inviata_at) + " (" + (days(r.ultima_inviata_at) === 0 ? "oggi" : days(r.ultima_inviata_at) + " gg fa") + ") · " +
         r.invii + (r.invii === 1 ? " invio" : " invii") +
         (r.risposto_at ? " · risposto il " + fmtDate(r.risposto_at) : "")));
     }

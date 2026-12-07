@@ -53,14 +53,22 @@
     <!-- Invio -->
     <section class="panel send-panel">
       <div class="send-row">
-        <button type="button" class="btn primary big" id="send-all-btn">Invia a tutti i "Da inviare"</button>
+        <button type="button" class="btn primary big" id="send-all-btn">Invia i prossimi inviti</button>
         <button type="button" class="btn" id="send-selected-btn" disabled>Invia / rimanda ai selezionati</button>
         <button type="button" class="btn" id="preview-btn">Vedi anteprima email</button>
       </div>
-      <p class="limit-note" id="limit-note">
-        Massimo 60 inviti al giorno (meglio per non finire nello spam): se ce ne sono di più, le altre partono domani
-        premendo di nuovo il bottone.
-      </p>
+      <div class="send-info" id="send-info"></div>
+      <details class="how">
+        <summary>Come funziona l'invio</summary>
+        <ul>
+          <li>Ogni giorno si possono inviare <strong>massimo 60 inviti</strong>: mandarne troppi insieme farebbe finire le email nello spam.</li>
+          <li>Il bottone rosso invia i <strong>prossimi 60 "Da inviare"</strong>, in ordine alfabetico. Chi ha già ricevuto l'invito non lo riceve di nuovo.</li>
+          <li>Chi ha più strutture con la stessa email riceve <strong>un'unica email</strong> con tutte le sue strutture (conta come 1).</li>
+          <li>Le strutture invitate passano in <strong>"Inviata · in corso"</strong> con la data. Dopo 7 giorni senza risposta diventano <strong>arancioni</strong>, dopo 15 <strong>rosse</strong>: da lì puoi premere <strong>"Rimanda"</strong> per un promemoria.</li>
+          <li>Quando una struttura risponde, premi <strong>"Ha risposto"</strong>; se risponde "NO", premi <strong>"Non contattare"</strong>: non riceverà più nulla.</li>
+          <li>Raggiunti i 60 il bottone si blocca fino a mezzanotte: <strong>il giorno dopo premi di nuovo</strong> e riparte dai successivi.</li>
+        </ul>
+      </details>
       <div class="progress" id="progress" hidden>
         <div class="bar"><span id="progress-bar"></span></div>
         <p id="progress-text"></p>
