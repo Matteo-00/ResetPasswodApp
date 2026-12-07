@@ -171,6 +171,12 @@
     else box.appendChild(tile("users", "Utenti registrati", nf.format(ut.totale),
       "+" + nf.format(ut.oggi) + " oggi · +" + nf.format(ut.ultimi7) + " in 7 gg · +" + nf.format(ut.ultimi30) + " in 30 gg"));
 
+    if (okAnd && and.arresti) {
+      var ar = and.arresti;
+      box.appendChild(tile(ar.ultimi7 ? "warn" : "", "Arresti anomali Android", nf.format(ar.ultimi7),
+        "negli ultimi 7 giorni · " + nf.format(ar.ultimi30) + " in 30 gg · " + nf.format(ar.anr7) +
+        " blocchi (ANR) in 7 gg"));
+    }
     $("as-setup").hidden = !!(ios.collegato && and.collegato);
     $("as-updated").textContent = "Aggiornato alle " +
       new Date(d.aggiornato).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
