@@ -40,12 +40,54 @@
       <div class="brand">
         <img src="../img/logo-app.png" width="40" height="41" alt="" />
         <div>
-          <h1>Inviti alle strutture</h1>
+          <h1>Reports</h1>
           <p class="who" id="who"></p>
         </div>
       </div>
       <button type="button" class="btn ghost" id="logout-btn">Esci</button>
     </header>
+
+    <!-- ====================== STATISTICHE APP ====================== -->
+    <section class="panel app-stats" aria-labelledby="as-title">
+      <div class="as-head">
+        <h2 id="as-title">Statistiche app</h2>
+        <div class="as-tools">
+          <span class="as-updated" id="as-updated">Caricamento…</span>
+          <button type="button" class="btn small" id="as-refresh">Aggiorna</button>
+        </div>
+      </div>
+      <div class="as-tiles" id="as-tiles"></div>
+      <div class="as-charts">
+        <figure class="as-chart" id="chart-downloads"></figure>
+        <figure class="as-chart" id="chart-users"></figure>
+      </div>
+      <p class="as-note">
+        I download sono le <strong>prime installazioni</strong> (senza aggiornamenti). App Store e Google Play
+        pubblicano i dati con <strong>1–2 giorni di ritardo</strong>: per questo i grafici dei download arrivano a ieri.
+      </p>
+      <details class="how" id="as-setup" hidden>
+        <summary>Come collegare App Store e Google Play</summary>
+        <div class="as-steps">
+          <h3>App Store (iPhone)</h3>
+          <ol>
+            <li>App Store Connect → <strong>Utenti e accessi</strong> → <strong>Integrazioni</strong> → <strong>App Store Connect API</strong> → crea una <strong>chiave</strong> con accesso <strong>Finanza</strong> (o "Vendite").</li>
+            <li>Annota l'<strong>Issuer ID</strong> e il <strong>Key ID</strong>, scarica il file <strong>.p8</strong> (si scarica una volta sola).</li>
+            <li>Il <strong>Vendor Number</strong> è in <strong>Pagamenti e rapporti finanziari</strong>, in alto a sinistra.</li>
+            <li>Supabase → <strong>Edge Functions → Secrets</strong>: aggiungi <code>APPLE_ISSUER_ID</code>, <code>APPLE_KEY_ID</code>, <code>APPLE_VENDOR_NUMBER</code> e <code>APPLE_PRIVATE_KEY</code> (tutto il testo del file .p8).</li>
+          </ol>
+          <h3>Google Play (Android)</h3>
+          <ol>
+            <li>Google Cloud Console → <strong>IAM → Account di servizio</strong> → crea un account di servizio e scarica la sua <strong>chiave JSON</strong>.</li>
+            <li>Play Console → <strong>Utenti e autorizzazioni</strong> → <strong>Invita nuovi utenti</strong> → incolla l'email dell'account di servizio e dai il permesso <strong>"Visualizzare le informazioni sull'app e scaricare report collettivi"</strong>.</li>
+            <li>Play Console → <strong>Scarica report → Statistiche</strong> → in fondo c'è l'indirizzo del bucket (<code>gs://pubsite_prod_…</code>).</li>
+            <li>Supabase → <strong>Edge Functions → Secrets</strong>: aggiungi <code>GOOGLE_SERVICE_ACCOUNT</code> (tutto il testo del file JSON) e <code>GOOGLE_PLAY_BUCKET</code> (l'indirizzo del bucket).</li>
+          </ol>
+          <p>Google può impiegare fino a 24 ore prima di dare accesso ai report a un nuovo account di servizio.</p>
+        </div>
+      </details>
+    </section>
+
+    <h2 class="section-title">Inviti alle strutture</h2>
 
     <!-- Contatori (si toccano per filtrare) -->
     <section class="stats" id="stats"></section>

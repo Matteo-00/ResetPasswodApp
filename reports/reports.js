@@ -102,7 +102,186 @@
     $("who").textContent = user.email;
     $("login-view").hidden = true;
     $("app-view").hidden = false;
+    loadStats();
     await load();
+  }
+
+  // ============================================================ statistiche app
+  var COL_IOS = "#257de0";      // categoriale 1
+  var COL_ANDROID = "#f47230";  // categoriale 2
+  var COL_UTENTI = "#b13b2e";   // serie unica (rosso Visit Gubbio)
+  var nf = new Intl.NumberFormat("it-IT");
+  var loadingStats = false;
+
+  async function loadStats() {
+    if (loadingStats) return;
+    loadingStats = true;
+    $("as-refresh").disabled = true;
+    $("as-updated").textContent = "Caricamento…";
+    try {
+      var res = await db.functions.invoke("gestione-attivita", { body: { azione: "statistiche" } });
+      if (res.error) {
+        var msg = res.error.message;
+        try { msg = (await res.error.context.json()).error || msg; } catch (e) {}
+        throw new Error(msg);
+      }
+      renderAppStats(res.data);
+    } catch (e) {
+      $("as-updated").textContent = "Statistiche non disponibili: " + (e.message || e);
+    } finally {
+      loadingStats = false;
+      $("as-refresh").disabled = false;
+    }
+  }
+  $("as-refresh").addEventListener("click", loadStats);
+
+  function tile(cls, label, value, sub, color) {
+    var t = el("div", "as-tile " + (cls || ""));
+    var h = el("div", "as-label");
+    if (color) { var dot = el("span", "as-dot"); dot.style.background = color; h.appendChild(dot); }
+    h.appendChild(document.createTextNode(label));
+    t.appendChild(h);
+    t.appendChild(el("div", "as-value", value));
+    if (sub) t.appendChild(el("div", "as-sub", sub));
+    return t;
+  }
+
+  function storeTile(label, s, color) {
+    if (!s.collegato) return tile("off", label, "—", "Da collegare: vedi le istruzioni qui sotto", color);
+    if (s.errore) return tile("off", label, "—", "Errore: " + s.errore, color);
+    return tile("", label, nf.format(s.totale), "+" + nf.format(s.ultimi7) + " negli ultimi 7 giorni", color);
+  }
+
+  function renderAppStats(d) {
+    var box = $("as-tiles");
+    box.textContent = "";
+    var ios = d.ios || {}, and = d.android || {}, ut = d.utenti || {};
+    var okIos = ios.collegato && !ios.errore, okAnd = and.collegato && !and.errore;
+    box.appendChild(storeTile("Download iPhone", ios, COL_IOS));
+    box.appendChild(storeTile("Download Android", and, COL_ANDROID));
+    if (okIos || okAnd) {
+      var parz = okIos && okAnd ? "" : (okIos ? " (solo iPhone)" : " (solo Android)");
+      box.appendChild(tile("total", "Totale download" + parz,
+        nf.format((okIos ? ios.totale : 0) + (okAnd ? and.totale : 0)),
+        "+" + nf.format((okIos ? ios.ultimi7 : 0) + (okAnd ? and.ultimi7 : 0)) + " negli ultimi 7 giorni"));
+    } else {
+      box.appendChild(tile("total off", "Totale download", "—", "Si calcola quando colleghi gli store"));
+    }
+    if (ut.errore) box.appendChild(tile("off", "Utenti registrati", "—", "Errore: " + ut.errore));
+    else box.appendChild(tile("users", "Utenti registrati", nf.format(ut.totale),
+      "+" + nf.format(ut.oggi) + " oggi · +" + nf.format(ut.ultimi7) + " in 7 gg · +" + nf.format(ut.ultimi30) + " in 30 gg"));
+
+    $("as-setup").hidden = !!(ios.collegato && and.collegato);
+    $("as-updated").textContent = "Aggiornato alle " +
+      new Date(d.aggiornato).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+
+    // grafico download (iPhone + Android impilati)
+    var serie = [];
+    if (okIos) serie.push({ label: "iPhone", color: COL_IOS, giorni: ios.giorni });
+    if (okAnd) serie.push({ label: "Android", color: COL_ANDROID, giorni: and.giorni });
+    if (serie.length) barChart($("chart-downloads"), "Download al giorno · ultimi 14 giorni", serie);
+    else emptyChart($("chart-downloads"), "Download al giorno", "Il grafico compare quando colleghi App Store e Google Play.");
+    if (ut.giorni) barChart($("chart-users"), "Nuovi utenti registrati · ultimi 14 giorni",
+      [{ label: "Utenti", color: COL_UTENTI, giorni: ut.giorni }]);
+  }
+
+  function emptyChart(fig, title, text) {
+    fig.textContent = "";
+    fig.appendChild(el("figcaption", "as-ctitle", title));
+    fig.appendChild(el("p", "as-empty", text));
+  }
+
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs) {
+    var e = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function ddmm(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7); }
+
+  // Barre (impilate se più serie), con tooltip al passaggio
+  function barChart(fig, title, serie) {
+    fig.textContent = "";
+    fig.appendChild(el("figcaption", "as-ctitle", title));
+    if (serie.length > 1) {
+      var leg = el("div", "as-legend");
+      serie.forEach(function (s) {
+        var it = el("span", "as-litem");
+        var sw = el("span", "as-dot"); sw.style.background = s.color;
+        it.appendChild(sw); it.appendChild(document.createTextNode(s.label));
+        leg.appendChild(it);
+      });
+      fig.appendChild(leg);
+    }
+    var giorni = serie[0].giorni.map(function (g) { return g.data; });
+    var tot = giorni.map(function (_, i) {
+      return serie.reduce(function (a, s) { return a + (s.giorni[i] ? s.giorni[i].n : 0); }, 0);
+    });
+    var max = Math.max(1, Math.max.apply(null, tot));
+    var nice = max <= 4 ? max : Math.ceil(max / 5) * 5;
+    var W = 560, H = 190, L = 28, R = 6, T = 8, B = 24;
+    var pw = W - L - R, ph = H - T - B, step = pw / giorni.length, bw = Math.max(6, step * 0.62);
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": title, class: "as-svg" });
+    [0, nice / 2, nice].forEach(function (v) {
+      var y = T + ph - (v / nice) * ph;
+      svg.appendChild(svgEl("line", { x1: L, x2: W - R, y1: y, y2: y, class: v ? "as-grid" : "as-base" }));
+      var tx = svgEl("text", { x: L - 6, y: y + 4, class: "as-axis", "text-anchor": "end" });
+      tx.textContent = Number.isInteger(v) ? v : "";
+      svg.appendChild(tx);
+    });
+    var tip = el("div", "as-tip"); tip.hidden = true;
+    giorni.forEach(function (d, i) {
+      var x = L + i * step + (step - bw) / 2;
+      var yBase = T + ph;
+      var vivi = serie.map(function (s) { return { s: s, n: s.giorni[i] ? s.giorni[i].n : 0 }; })
+        .filter(function (p) { return p.n > 0; });
+      vivi.forEach(function (p, k) {
+        var h = (p.n / nice) * ph;
+        var top = k === vivi.length - 1;
+        var gap = k > 0 ? 2 : 0;                   // spazio di 2px tra i segmenti
+        var y = yBase - h, hh = Math.max(1, h - gap);
+        var r = top ? Math.min(4, bw / 2, hh) : 0; // estremità arrotondata solo in cima
+        var path = "M" + x + "," + (y + hh) + " V" + (y + r) +
+          (r ? " Q" + x + "," + y + " " + (x + r) + "," + y : "") +
+          " H" + (x + bw - r) +
+          (r ? " Q" + (x + bw) + "," + y + " " + (x + bw) + "," + (y + r) : "") +
+          " V" + (y + hh) + " Z";
+        svg.appendChild(svgEl("path", { d: path, fill: p.s.color }));
+        yBase = y;
+      });
+      if (i % 2 === (giorni.length - 1) % 2) {
+        var lx = svgEl("text", { x: L + i * step + step / 2, y: H - 6, class: "as-axis", "text-anchor": "middle" });
+        lx.textContent = ddmm(d);
+        svg.appendChild(lx);
+      }
+      // area di passaggio più grande della barra
+      var hit = svgEl("rect", { x: L + i * step, y: T, width: step, height: ph, fill: "transparent", class: "as-hit" });
+      hit.addEventListener("mouseenter", function () {
+        tip.textContent = "";
+        tip.appendChild(el("strong", null, new Date(d + "T12:00:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" })));
+        serie.forEach(function (s) {
+          var row = el("div", "as-trow");
+          var sw = el("span", "as-dot"); sw.style.background = s.color;
+          row.appendChild(sw);
+          row.appendChild(document.createTextNode(s.label + ": " + nf.format(s.giorni[i] ? s.giorni[i].n : 0)));
+          tip.appendChild(row);
+        });
+        if (serie.length > 1) tip.appendChild(el("div", "as-trow", "Totale: " + nf.format(tot[i])));
+        tip.hidden = false;
+        var pct = (L + i * step + step / 2) / W * 100;
+        tip.style.left = pct + "%";
+        tip.classList.toggle("right", pct > 70);
+        hit.setAttribute("class", "as-hit on");
+      });
+      hit.addEventListener("mouseleave", function () { tip.hidden = true; hit.setAttribute("class", "as-hit"); });
+      svg.appendChild(hit);
+    });
+    var wrap = el("div", "as-plot");
+    wrap.appendChild(svg);
+    wrap.appendChild(tip);
+    fig.appendChild(wrap);
+    var somma = tot.reduce(function (a, b) { return a + b; }, 0);
+    fig.appendChild(el("p", "as-csum", "Totale nei 14 giorni: " + nf.format(somma)));
   }
 
   function showLogin(error) {
