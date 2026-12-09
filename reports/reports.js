@@ -103,6 +103,8 @@
     $("login-view").hidden = true;
     $("app-view").hidden = false;
     loadStats();
+    // Sezioni "Contenuti nell'app" e "Contatti Instagram" (contatti.js)
+    document.dispatchEvent(new CustomEvent("vg:admin", { detail: { db: db, toast: toast } }));
     await load();
   }
 

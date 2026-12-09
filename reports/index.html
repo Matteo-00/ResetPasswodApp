@@ -47,6 +47,13 @@
       <button type="button" class="btn ghost" id="logout-btn">Esci</button>
     </header>
 
+    <nav class="jump" aria-label="Sezioni">
+      <a href="#as-title">Statistiche</a>
+      <a href="#ct-title">Contenuti nell'app</a>
+      <a href="#ig-title">Contatti Instagram</a>
+      <a href="#inviti-title">Inviti email</a>
+    </nav>
+
     <!-- ====================== STATISTICHE APP ====================== -->
     <section class="panel app-stats" aria-labelledby="as-title">
       <div class="as-head">
@@ -87,7 +94,49 @@
       </details>
     </section>
 
-    <h2 class="section-title">Inviti alle strutture</h2>
+    <!-- ====================== CONTENUTI NELL'APP ====================== -->
+    <section class="panel" aria-labelledby="ct-title">
+      <div class="as-head">
+        <h2 class="panel-title" id="ct-title">Contenuti nell'app</h2>
+        <div class="as-tools">
+          <span class="as-updated" id="ct-total"></span>
+          <button type="button" class="btn small" id="ct-refresh">Aggiorna</button>
+        </div>
+      </div>
+      <div id="ct-groups" class="ct-groups"><p class="hint">Caricamento…</p></div>
+    </section>
+
+    <!-- ====================== CONTATTI INSTAGRAM ====================== -->
+    <section class="panel ig" aria-labelledby="ig-title">
+      <div class="as-head">
+        <h2 class="panel-title" id="ig-title">Contatti Instagram</h2>
+        <span class="as-updated" id="ig-count"></span>
+      </div>
+      <p class="hint">Segna qui i locali a cui scrivi su Instagram: quando hai mandato il messaggio, l'appuntamento preso e quando hanno firmato il modulo privacy.</p>
+
+      <div class="ig-funnel" id="ig-funnel"></div>
+      <div class="chips" id="ig-cats"></div>
+      <input type="search" id="ig-search" placeholder="Cerca un locale…" />
+
+      <ul class="list" id="ig-list"></ul>
+      <p class="empty" id="ig-empty" hidden>Nessun locale in questa lista.</p>
+
+      <details class="add-panel">
+        <summary>+ Aggiungi locali</summary>
+        <form id="ig-add-form" class="add-form">
+          <input id="ig-add-nome" placeholder="Nome del locale" required />
+          <select id="ig-add-cat"></select>
+          <input id="ig-add-ig" placeholder="@profilo Instagram (facoltativo)" />
+          <button type="submit" class="btn primary">Aggiungi</button>
+        </form>
+        <p class="hint">Oppure incollane tanti insieme, uno per riga: <b>Nome; @profilo</b> (il profilo è facoltativo). Finiscono tutti nella categoria scelta qui sopra.</p>
+        <textarea id="ig-import-text" rows="5" placeholder="Bar Centrale; @barcentralegubbio&#10;Pizzeria Da Mario"></textarea>
+        <button type="button" class="btn" id="ig-import-btn">Aggiungi elenco</button>
+        <p class="hint" id="ig-import-result"></p>
+      </details>
+    </section>
+
+    <h2 class="section-title" id="inviti-title">Inviti email alle strutture</h2>
 
     <!-- Contatori (si toccano per filtrare) -->
     <section class="stats" id="stats"></section>
@@ -175,5 +224,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="reports.js"></script>
+  <script src="contatti.js"></script>
 </body>
 </html>
