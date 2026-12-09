@@ -290,3 +290,37 @@ textarea { margin-bottom: 8px; }
 .ig-appt { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .ig-foot { display: flex; gap: 8px; align-items: center; }
 .ig-note { flex: 1; min-width: 0; }
+
+/* ============ iscrizioni e rinnovi ============ */
+.is { display: grid; gap: 12px; }
+.is .hint { margin: 0; }
+.is-money { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.is-money-tile { background: var(--blu); color: #fff; border-radius: 14px; padding: 12px 14px; display: grid; gap: 2px; }
+.is-money-tile span { font-size: 12.5px; opacity: .8; }
+.is-money-tile strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+.is-money-tile small { font-size: 12px; opacity: .7; }
+.is-filters { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+@media (max-width: 720px) { .is-filters { grid-template-columns: 1fr; } }
+.is-card { display: grid; gap: 8px; }
+.is-person { font-size: 13px; color: var(--muted); align-self: center; }
+.is-state { display: grid; justify-items: end; gap: 4px; text-align: right; flex: none; }
+.is-state small { font-size: 12px; color: var(--muted); }
+.is-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 16px; }
+.is-row { margin: 0; font-size: 13.5px; display: flex; gap: 8px; min-width: 0; }
+.is-k { color: var(--muted); flex: none; min-width: 92px; }
+.is-v, .is-row a { overflow-wrap: anywhere; min-width: 0; }
+.is-last { margin: 0; }
+.is-actions { margin: 0; }
+.is-del { margin-left: auto; }
+.is-hist-wrap { overflow-x: auto; }
+.is-hist { width: 100%; border-collapse: collapse; font-size: 13px; }
+.is-hist th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--grigio); }
+.is-hist td { padding: 6px 8px; border-bottom: 1px solid var(--grigio); vertical-align: middle; }
+.is-hist td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.modal-box.is-box { height: auto; max-height: 92vh; max-width: 640px; }
+.is-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 14px; overflow-y: auto; }
+.is-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+.is-form .wide { grid-column: 1 / -1; }
+.is-form textarea { margin: 0; }
+.is-form-actions { display: flex; justify-content: flex-end; }
+@media (max-width: 520px) { .is-form { grid-template-columns: 1fr; } }
