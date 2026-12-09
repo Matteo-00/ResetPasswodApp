@@ -168,6 +168,16 @@
   }
 
   function renderContatti() {
+    (function () {
+      var c = { messaggio: 0, appuntamento: 0, contratto: 0 };
+      contatti.forEach(function (r) {
+        var i = FASI.findIndex(function (x) { return x.key === faseDi(r); });
+        if (i >= 1) c.messaggio++; if (i >= 2) c.appuntamento++; if (i >= 3) c.contratto++;
+      });
+      document.dispatchEvent(new CustomEvent("vg:summary", { detail: { key: "instagram", items: [
+        [contatti.length, "Locali in lista", "s-all"], [c.messaggio, "Messaggi inviati", "s-sent"],
+        [c.appuntamento, "Appuntamenti", "s-wait7"], [c.contratto, "Privacy firmate", "s-ok"]] } }));
+    })();
     // Contatori per fase (della categoria scelta)
     var inCat = contatti.filter(function (r) { return r.categoria === filtroCat; });
     var funnel = $("ig-funnel");

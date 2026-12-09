@@ -117,6 +117,13 @@
       money.append(d);
     });
 
+    (function () {
+      var n = function (k) { return iscritti.filter(function (r) { return statoDi(r) === k; }).length; };
+      document.dispatchEvent(new CustomEvent("vg:summary", { detail: { key: "iscritti", items: [
+        [n("attivo"), "Attivi", "s-ok"], [n("in_scadenza"), "In scadenza", "s-wait7"],
+        [n("scaduto"), "Da rinnovare", "s-wait15"], [euro.format(totAnno), "Incassato nel " + anno, "s-all"]] } }));
+    })();
+
     // Contatori per stato (si toccano per filtrare)
     var box = $("is-stati");
     box.replaceChildren();

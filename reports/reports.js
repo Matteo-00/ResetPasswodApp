@@ -578,6 +578,10 @@
     var counts = { tutti: rows.length };
     Object.keys(STATI).forEach(function (k) { counts[k] = 0; });
     rows.forEach(function (r) { counts[statoDi(r)]++; });
+    document.dispatchEvent(new CustomEvent("vg:summary", { detail: { key: "email", items: [
+      [rows.length, "Strutture", "s-all"], [counts.da_inviare, "Da inviare", "s-todo"],
+      [counts.in_corso + counts.attesa7 + counts.attesa15, "In attesa di risposta", "s-sent"],
+      [counts.risposto, "Hanno risposto", "s-ok"]] } }));
     [["tutti", "Totale", "s-all"]].concat(Object.keys(STATI).map(function (k) {
       return [k, STATI[k].label, STATI[k].cls];
     })).forEach(function (s) {
