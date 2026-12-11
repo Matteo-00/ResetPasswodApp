@@ -146,6 +146,8 @@
   var FASE_TAG = { da_contattare: "Da contattare", messaggio: "Contattato", appuntamento: "Appuntamento", contratto: "Privacy firmata" };
   var contatti = [];
   var filtroCat = null;   // null = tutte le categorie
+  var mostraApp = false;  // mostra anche le attività che sono già nell'app
+  var nomiApp = [];       // nomi (normalizzati) delle attività già nell'app
   var filtroFase = null;
 
   function faseDi(r) {
@@ -159,6 +161,49 @@
   function inFase(r, key) {
     var i = faseIdx(r), j = FASI.findIndex(function (x) { return x.key === key; });
     return key === "da_contattare" ? i === 0 : i >= j;
+  }
+
+  // Nome "pulito" per il confronto con l'app: minuscolo, senza accenti,
+  // punteggiatura e parole generiche (ristorante, pizzeria, bar...).
+  var GENERICHE = /\b(ristorante|pizzeria|trattoria|osteria|taverna|locanda|bar|caffe|cafe|pub|hotel|albergo|agriturismo|b ?& ?b|bnb|bed and breakfast|affittacamere|casa vacanze|da|dal|dai|il|lo|la|le|i|gli|l|del|della|dei|di)\b/g;
+  function base(s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/[’'`]/g, " ").replace(/[^a-z0-9& ]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function norm(s) { return base(s).replace(GENERICHE, " ").replace(/\s+/g, " ").trim(); }
+  // Stessa categoria: nome pulito uguale o contenuto (almeno 6 lettere).
+  // Categoria diversa: solo nome identico (così "Bar Emma" non diventa "Da Emma").
+  function trovaInApp(nome, cat) {
+    var n = norm(nome), b = base(nome);
+    if (!n) return null;
+    for (var i = 0; i < nomiApp.length; i++) {
+      var a = nomiApp[i];
+      if (a.b === b) return a.nome;
+      if (a.cat !== cat) continue;
+      if (a.n === n) return a.nome;
+      var corto = a.n.length < n.length ? a.n : n, lungo = corto === n ? a.n : n;
+      if (corto.length >= 6 && (" " + lungo + " ").indexOf(" " + corto + " ") >= 0) return a.nome;
+    }
+    return null;
+  }
+  async function loadNomiApp() {
+    var tabs = [
+      ["ristorante", db.from("ristoranti").select("nome")], ["bar", db.from("bar").select("nome")],
+      ["hotel", db.from("hotel").select("nome")],
+      [null, db.from("luoghi").select("nome,tipo").in("tipo", ["streetfood", "bnb", "agriturismo", "negozio", "sport"])]
+    ];
+    var res = await Promise.all(tabs.map(function (t) { return t[1]; }));
+    var out = [];
+    res.forEach(function (r, i) {
+      (r.data || []).forEach(function (x) {
+        var n = norm(x.nome);
+        if (n) out.push({ n: n, b: base(x.nome), nome: x.nome, cat: tabs[i][0] || x.tipo });
+      });
+    });
+    nomiApp = out;
+  }
+  function segnaInApp() {
+    contatti.forEach(function (r) { r._inApp = trovaInApp(r.nome, r.categoria); });
   }
 
   function handle(v) {
@@ -176,6 +221,8 @@
       return;
     }
     contatti = res.data || [];
+    try { await loadNomiApp(); } catch (e) { nomiApp = []; }
+    segnaInApp();
     if (filtroCat && !contatti.some(function (r) { return r.categoria === filtroCat; })) filtroCat = null;
     renderContatti();
   }
@@ -229,7 +276,12 @@
   }
 
   function renderContatti() {
-    var tot = conteggi(contatti);
+    var nApp = contatti.filter(function (r) { return r._inApp; }).length;
+    var vis = mostraApp ? contatti : contatti.filter(function (r) { return !r._inApp; });
+    var chk = $("ig-inapp");
+    chk.parentNode.hidden = !nApp;
+    $("ig-inapp-n").textContent = String(nApp);
+    var tot = conteggi(vis);
     document.dispatchEvent(new CustomEvent("vg:summary", { detail: { key: "contatti", items: [
       [tot.tot, "Attività in lista", "s-all"], [tot.messaggio, "Contattate", "s-sent"],
       [tot.appuntamento, "Appuntamenti", "s-wait7"], [tot.contratto, "Privacy firmate", "s-ok"]] } }));
@@ -240,10 +292,10 @@
     var tutte = el("div", "cc-group");
     tutte.append(el("p", "ct-group-title", "Tutte"));
     var g0 = el("div", "cc-grid");
-    g0.append(catCard(null, "Tutte le attività", "#162b3d", contatti));
+    g0.append(catCard(null, "Tutte le attività", "#162b3d", vis));
     tutte.append(g0);
     box.append(tutte);
-    var presenti = Object.keys(CAT).filter(function (k) { return contatti.some(function (r) { return r.categoria === k; }); });
+    var presenti = Object.keys(CAT).filter(function (k) { return vis.some(function (r) { return r.categoria === k; }); });
     ["Mangiare e bere", "Dormire", "Altro"].forEach(function (g) {
       var keys = presenti.filter(function (k) { return CAT[k].gruppo === g; });
       if (!keys.length) return;
@@ -251,18 +303,18 @@
       grp.append(el("p", "ct-group-title", g));
       var grid = el("div", "cc-grid");
       keys.forEach(function (k) {
-        grid.append(catCard(k, CAT[k].label, CAT[k].color, contatti.filter(function (r) { return r.categoria === k; })));
+        grid.append(catCard(k, CAT[k].label, CAT[k].color, vis.filter(function (r) { return r.categoria === k; })));
       });
       grp.append(grid);
       box.append(grp);
     });
 
-    $("ig-count").textContent = contatti.length
-      ? nf.format(contatti.length) + " attività · " + tot.contratto + " con privacy firmata"
+    $("ig-count").textContent = vis.length
+      ? nf.format(vis.length) + " attività · " + tot.contratto + " con privacy firmata"
       : "";
 
     // Fasi della categoria scelta (si toccano per filtrare)
-    var inCat = filtroCat ? contatti.filter(function (r) { return r.categoria === filtroCat; }) : contatti;
+    var inCat = filtroCat ? vis.filter(function (r) { return r.categoria === filtroCat; }) : vis;
     $("ig-sel").textContent = filtroCat ? CAT[filtroCat].label : "Tutte le attività";
     var funnel = $("ig-funnel");
     funnel.replaceChildren();
@@ -316,6 +368,7 @@
     if (r.email) { var m = el("a", null, r.email); m.href = "mailto:" + r.email; sub.append(m); }
     if (r.telefono) { var tl = el("a", null, r.telefono); tl.href = "tel:" + r.telefono.replace(/\s+/g, ""); sub.append(tl); }
     if (r.indirizzo) sub.append(el("span", null, r.indirizzo));
+    if (r._inApp) sub.append(el("span", "cc-inapp", "Già nell'app: " + r._inApp));
     if (sub.childNodes.length) title.append(sub);
     var f = faseDi(r);
     var tag = el("span", "state-tag " + FASI.find(function (x) { return x.key === f; }).cls, FASE_TAG[f]);
@@ -424,6 +477,7 @@
     if (!nuove.length) return { aggiunti: 0, doppi: righe.length };
     var res = await db.from("contatti_instagram").insert(nuove).select();
     if (res.error) throw res.error;
+    (res.data || []).forEach(function (r) { r._inApp = trovaInApp(r.nome, r.categoria); });
     contatti = contatti.concat(res.data || []).sort(function (a, b) { return a.nome.localeCompare(b.nome, "it"); });
     if (selCat !== false) filtroCat = nuove[0].categoria;
     renderContatti();
@@ -466,6 +520,7 @@
     var fc = $("ig-canale");
     Object.keys(CANALI).forEach(function (k) { var o = el("option", null, "Contattati via " + CANALI[k]); o.value = k; fc.append(o); });
     fc.addEventListener("change", renderContatti);
+    $("ig-inapp").addEventListener("change", function () { mostraApp = this.checked; renderContatti(); });
     $("ig-search").addEventListener("input", renderContatti);
     $("ig-add-form").addEventListener("submit", async function (e) {
       e.preventDefault();

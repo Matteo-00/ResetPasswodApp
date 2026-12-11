@@ -126,7 +126,7 @@
         <h2 class="panel-title" id="ig-title">Contatti con le attività</h2>
         <span class="as-updated" id="ig-count"></span>
       </div>
-      <p class="hint">Tutte le attività di Gubbio divise per categoria. Segna chi avete contattato (e come: Instagram, email, telefono…), l'appuntamento e quando hanno firmato la privacy. Tocca una categoria per vedere solo quella, poi <b>Da contattare</b> per vedere chi manca.</p>
+      <p class="hint">Tutte le attività di Gubbio divise per categoria. Quelle che sono già nell'app non compaiono (le puoi rivedere con la spunta sotto la ricerca). Segna chi avete contattato (e come: Instagram, email, telefono…), l'appuntamento e quando hanno firmato la privacy. Tocca una categoria per vedere solo quella, poi <b>Da contattare</b> per vedere chi manca.</p>
 
       <div class="cc-cats" id="ig-cats"></div>
 
@@ -136,7 +136,10 @@
         <input type="search" id="ig-search" placeholder="Cerca per nome, @instagram, email, telefono, note…" />
         <select id="ig-canale"><option value="">Contattati in qualsiasi modo</option></select>
       </div>
-      <p class="hint" id="ig-shown"></p>
+      <div class="cc-row">
+        <p class="hint" id="ig-shown"></p>
+        <label class="check" hidden><input type="checkbox" id="ig-inapp" /> <span>Mostra anche quelle già nell'app (<b id="ig-inapp-n">0</b>)</span></label>
+      </div>
 
       <ul class="list" id="ig-list"></ul>
       <p class="empty" id="ig-empty" hidden>Nessuna attività con questi filtri.</p>
