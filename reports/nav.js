@@ -1,11 +1,12 @@
-// Area riservata: sezioni separate (Home, Instagram, Iscrizioni, Email)
+// Area riservata: sezioni separate (Home, Contatti, Iscrizioni, Email)
 // e riepilogo in Home con i numeri delle altre sezioni.
 (function () {
   "use strict";
-  var VIEWS = ["home", "instagram", "iscritti", "email"];
+  var VIEWS = ["home", "contatti", "iscritti", "email"];
 
   function show() {
     var v = location.hash.slice(1);
+    if (v === "instagram") v = "contatti";
     if (VIEWS.indexOf(v) < 0) v = "home";
     document.querySelectorAll(".view").forEach(function (d) { d.hidden = d.dataset.view !== v; });
     document.querySelectorAll("#tabs a").forEach(function (a) {

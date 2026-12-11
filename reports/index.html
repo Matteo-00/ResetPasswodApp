@@ -49,7 +49,7 @@
 
     <nav class="tabs" id="tabs" aria-label="Sezioni">
       <a href="#home" data-tab="home">Home</a>
-      <a href="#instagram" data-tab="instagram">Contatti Instagram</a>
+      <a href="#contatti" data-tab="contatti">Contatti</a>
       <a href="#iscritti" data-tab="iscritti">Iscrizioni e rinnovi</a>
       <a href="#email" data-tab="email">Inviti email</a>
     </nav>
@@ -58,7 +58,7 @@
     <section class="panel" aria-labelledby="sc-title">
       <h2 class="panel-title" id="sc-title">Riepilogo</h2>
       <div class="sc-grid" id="sc-grid">
-        <a class="sc-card" href="#instagram" data-sum="instagram"><h3>Contatti Instagram</h3><div class="sc-nums"><span class="hint">Caricamento…</span></div><span class="sc-go">Apri →</span></a>
+        <a class="sc-card" href="#contatti" data-sum="contatti"><h3>Contatti con le attività</h3><div class="sc-nums"><span class="hint">Caricamento…</span></div><span class="sc-go">Apri →</span></a>
         <a class="sc-card" href="#iscritti" data-sum="iscritti"><h3>Iscrizioni e rinnovi</h3><div class="sc-nums"><span class="hint">Caricamento…</span></div><span class="sc-go">Apri →</span></a>
         <a class="sc-card" href="#email" data-sum="email"><h3>Inviti email</h3><div class="sc-nums"><span class="hint">Caricamento…</span></div><span class="sc-go">Apri →</span></a>
       </div>
@@ -119,37 +119,45 @@
 
     </div>
 
-    <div class="view" data-view="instagram" hidden>
-    <!-- ====================== CONTATTI INSTAGRAM ====================== -->
+    <div class="view" data-view="contatti" hidden>
+    <!-- ====================== CONTATTI CON LE ATTIVITÀ ====================== -->
     <section class="panel ig" aria-labelledby="ig-title">
       <div class="as-head">
-        <h2 class="panel-title" id="ig-title">Contatti Instagram</h2>
+        <h2 class="panel-title" id="ig-title">Contatti con le attività</h2>
         <span class="as-updated" id="ig-count"></span>
       </div>
-      <p class="hint">Segna qui i locali a cui scrivi su Instagram: quando hai mandato il messaggio, l'appuntamento preso e quando hanno firmato il modulo privacy.</p>
+      <p class="hint">Tutte le attività di Gubbio divise per categoria. Segna chi avete contattato (e come: Instagram, email, telefono…), l'appuntamento e quando hanno firmato la privacy. Tocca una categoria per vedere solo quella, poi <b>Da contattare</b> per vedere chi manca.</p>
 
+      <div class="cc-cats" id="ig-cats"></div>
+
+      <h3 class="cc-sel" id="ig-sel">Tutte le attività</h3>
       <div class="ig-funnel" id="ig-funnel"></div>
-      <div class="chips" id="ig-cats"></div>
-      <input type="search" id="ig-search" placeholder="Cerca un locale…" />
+      <div class="cc-filters">
+        <input type="search" id="ig-search" placeholder="Cerca per nome, @instagram, email, telefono, note…" />
+        <select id="ig-canale"><option value="">Contattati in qualsiasi modo</option></select>
+      </div>
+      <p class="hint" id="ig-shown"></p>
 
       <ul class="list" id="ig-list"></ul>
-      <p class="empty" id="ig-empty" hidden>Nessun locale in questa lista.</p>
+      <p class="empty" id="ig-empty" hidden>Nessuna attività con questi filtri.</p>
 
       <details class="add-panel">
-        <summary>+ Aggiungi locali</summary>
+        <summary>+ Aggiungi attività</summary>
         <form id="ig-add-form" class="add-form">
-          <input id="ig-add-nome" placeholder="Nome del locale" required />
+          <input id="ig-add-nome" placeholder="Nome dell'attività" required />
           <select id="ig-add-cat"></select>
           <input id="ig-add-ig" placeholder="@profilo Instagram (facoltativo)" />
           <button type="submit" class="btn primary">Aggiungi</button>
         </form>
-        <p class="hint">Oppure incollane tanti insieme, uno per riga: <b>Nome; @profilo</b> (il profilo è facoltativo). Finiscono tutti nella categoria scelta qui sopra.</p>
+        <p class="hint">Oppure incollane tante insieme, una per riga: <b>Nome; @profilo</b> (il profilo è facoltativo). Finiscono tutte nella categoria scelta qui sopra.</p>
         <textarea id="ig-import-text" rows="5" placeholder="Bar Centrale; @barcentralegubbio&#10;Pizzeria Da Mario"></textarea>
-        <button type="button" class="btn" id="ig-import-btn">Aggiungi elenco</button>
+        <div class="send-row">
+          <button type="button" class="btn" id="ig-import-btn">Aggiungi elenco</button>
+          <button type="button" class="btn" id="ig-sync-btn">Aggiungi le strutture dell'elenco email</button>
+        </div>
         <p class="hint" id="ig-import-result"></p>
       </details>
     </section>
-
     </div>
 
     <div class="view" data-view="iscritti" hidden>

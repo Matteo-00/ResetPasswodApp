@@ -1,5 +1,5 @@
 // ============================================================
-// VISIT GUBBIO — /reports: "Contenuti nell'app" e "Contatti Instagram"
+// VISIT GUBBIO — /reports: "Contenuti nell'app" e "Contatti con le attività"
 // Parte quando reports.js ha verificato che l'utente è admin
 // (evento "vg:admin" con il client Supabase già autenticato).
 // I contatti stanno nella tabella contatti_instagram (solo admin).
@@ -117,21 +117,35 @@
     $("ct-total").textContent = "Attività inserite (mangiare, bere, dormire, botteghe, sport): " + nf.format(attivita);
   }
 
-  // ============================================================ contatti instagram
+  // ============================================================ contatti con le attività
+  // Una sola lista divisa per categoria: chi abbiamo contattato (e come),
+  // appuntamento, privacy firmata. Tabella contatti_instagram (solo admin).
   var CAT = {
-    ristorante: { label: "Ristoranti", one: "Ristorante", color: "#b13b2e" },
-    bar: { label: "Bar", one: "Bar", color: "#00838f" },
-    streetfood: { label: "Street food", one: "Street food", color: "#e08a00" },
-    altro: { label: "Altro", one: "Altro", color: "#78716c" }
+    ristorante: { label: "Ristoranti", one: "Ristorante", color: "#b13b2e", gruppo: "Mangiare e bere" },
+    bar: { label: "Bar", one: "Bar", color: "#00838f", gruppo: "Mangiare e bere" },
+    streetfood: { label: "Street food", one: "Street food", color: "#e08a00", gruppo: "Mangiare e bere" },
+    agriturismo: { label: "Agriturismi", one: "Agriturismo", color: "#6f9a24", gruppo: "Dormire" },
+    hotel: { label: "Hotel", one: "Hotel", color: "#1e6fd9", gruppo: "Dormire" },
+    bnb: { label: "B&B", one: "B&B", color: "#00695c", gruppo: "Dormire" },
+    affittacamere: { label: "Affittacamere", one: "Affittacamere", color: "#8d6e63", gruppo: "Dormire" },
+    casa_vacanze: { label: "Case vacanze", one: "Casa vacanze", color: "#3f51b5", gruppo: "Dormire" },
+    campeggio: { label: "Campeggi", one: "Campeggio", color: "#2e7d32", gruppo: "Dormire" },
+    negozio: { label: "Botteghe", one: "Bottega", color: "#ad1457", gruppo: "Altro" },
+    sport: { label: "Sport", one: "Sport", color: "#5e35b1", gruppo: "Altro" },
+    altro: { label: "Altro", one: "Altro", color: "#78716c", gruppo: "Altro" }
+  };
+  var CANALI = {
+    instagram: "Instagram", email: "Email", telefono: "Telefono", whatsapp: "WhatsApp", persona: "Di persona"
   };
   var FASI = [
     { key: "da_contattare", label: "Da contattare", cls: "s-todo" },
-    { key: "messaggio", label: "Messaggio inviato", cls: "s-sent" },
+    { key: "messaggio", label: "Contattati", cls: "s-sent" },
     { key: "appuntamento", label: "Appuntamento preso", cls: "s-wait7" },
     { key: "contratto", label: "Privacy firmata", cls: "s-ok" }
   ];
+  var FASE_TAG = { da_contattare: "Da contattare", messaggio: "Contattato", appuntamento: "Appuntamento", contratto: "Privacy firmata" };
   var contatti = [];
-  var filtroCat = "ristorante";
+  var filtroCat = null;   // null = tutte le categorie
   var filtroFase = null;
 
   function faseDi(r) {
@@ -139,6 +153,12 @@
     if (r.appuntamento_at) return "appuntamento";
     if (r.messaggio_at) return "messaggio";
     return "da_contattare";
+  }
+  function faseIdx(r) { return FASI.findIndex(function (x) { return x.key === faseDi(r); }); }
+  // "Contattati" conta anche chi poi è andato avanti; "Da contattare" solo chi manca
+  function inFase(r, key) {
+    var i = faseIdx(r), j = FASI.findIndex(function (x) { return x.key === key; });
+    return key === "da_contattare" ? i === 0 : i >= j;
   }
 
   function handle(v) {
@@ -149,46 +169,105 @@
   async function loadContatti() {
     var res = await db.from("contatti_instagram").select("*").order("nome");
     if (res.error) {
-      var msg = /contatti_instagram/.test(res.error.message || "")
-        ? "Manca la tabella dei contatti: esegui supabase_contatti_instagram.sql su Supabase."
+      var msg = /contatti_instagram|canale|column/.test(res.error.message || "")
+        ? "Manca l'aggiornamento della tabella contatti: esegui supabase_contatti_attivita.sql su Supabase."
         : "Impossibile leggere i contatti: " + res.error.message;
       $("ig-list").replaceChildren(el("li", "form-error", msg));
       return;
     }
     contatti = res.data || [];
+    if (filtroCat && !contatti.some(function (r) { return r.categoria === filtroCat; })) filtroCat = null;
     renderContatti();
   }
 
   async function salva(r, values) {
     var res = await db.from("contatti_instagram").update(values).eq("id", r.id);
-    if (res.error) { toast("Errore: " + res.error.message, true); return false; }
+    if (res.error) {
+      toast(/canale/.test(res.error.message) ? "Esegui supabase_contatti_attivita.sql su Supabase" : "Errore: " + res.error.message, true);
+      return false;
+    }
     Object.assign(r, values);
     renderContatti();
     return true;
   }
 
+  function conteggi(rows) {
+    var c = { tot: rows.length, messaggio: 0, appuntamento: 0, contratto: 0, da_contattare: 0 };
+    rows.forEach(function (r) {
+      var i = faseIdx(r);
+      if (i === 0) c.da_contattare++;
+      if (i >= 1) c.messaggio++;
+      if (i >= 2) c.appuntamento++;
+      if (i >= 3) c.contratto++;
+    });
+    return c;
+  }
+
+  function catCard(key, label, color, rows) {
+    var c = conteggi(rows);
+    var b = el("button", "cc-cat" + (filtroCat === key ? " active" : ""));
+    b.type = "button";
+    b.style.setProperty("--c", color);
+    var head = el("div", "cc-cat-head");
+    head.append(el("span", "cc-cat-name", label), el("strong", null, String(c.tot)));
+    var bar = el("div", "cc-bar");
+    var pct = function (n) { return c.tot ? (100 * n / c.tot) + "%" : "0%"; };
+    var s1 = el("span", "cc-bar-sent"); s1.style.width = pct(c.messaggio);
+    var s2 = el("span", "cc-bar-appt"); s2.style.width = pct(c.appuntamento);
+    var s3 = el("span", "cc-bar-ok"); s3.style.width = pct(c.contratto);
+    bar.append(s1, s2, s3);
+    var meta = el("div", "cc-cat-meta");
+    meta.append(
+      el("span", null, c.messaggio + " contattati"),
+      el("span", null, c.appuntamento + " app."),
+      el("span", null, c.contratto + " firmati")
+    );
+    var left = el("div", "cc-left" + (c.da_contattare ? "" : " zero"), c.da_contattare ? c.da_contattare + " da contattare" : "Tutti contattati");
+    b.append(head, bar, meta, left);
+    b.addEventListener("click", function () { filtroCat = key; filtroFase = null; renderContatti(); });
+    return b;
+  }
+
   function renderContatti() {
-    (function () {
-      var c = { messaggio: 0, appuntamento: 0, contratto: 0 };
-      contatti.forEach(function (r) {
-        var i = FASI.findIndex(function (x) { return x.key === faseDi(r); });
-        if (i >= 1) c.messaggio++; if (i >= 2) c.appuntamento++; if (i >= 3) c.contratto++;
+    var tot = conteggi(contatti);
+    document.dispatchEvent(new CustomEvent("vg:summary", { detail: { key: "contatti", items: [
+      [tot.tot, "Attività in lista", "s-all"], [tot.messaggio, "Contattate", "s-sent"],
+      [tot.appuntamento, "Appuntamenti", "s-wait7"], [tot.contratto, "Privacy firmate", "s-ok"]] } }));
+
+    // Categorie, raggruppate come nell'app
+    var box = $("ig-cats");
+    box.replaceChildren();
+    var tutte = el("div", "cc-group");
+    tutte.append(el("p", "ct-group-title", "Tutte"));
+    var g0 = el("div", "cc-grid");
+    g0.append(catCard(null, "Tutte le attività", "#162b3d", contatti));
+    tutte.append(g0);
+    box.append(tutte);
+    var presenti = Object.keys(CAT).filter(function (k) { return contatti.some(function (r) { return r.categoria === k; }); });
+    ["Mangiare e bere", "Dormire", "Altro"].forEach(function (g) {
+      var keys = presenti.filter(function (k) { return CAT[k].gruppo === g; });
+      if (!keys.length) return;
+      var grp = el("div", "cc-group");
+      grp.append(el("p", "ct-group-title", g));
+      var grid = el("div", "cc-grid");
+      keys.forEach(function (k) {
+        grid.append(catCard(k, CAT[k].label, CAT[k].color, contatti.filter(function (r) { return r.categoria === k; })));
       });
-      document.dispatchEvent(new CustomEvent("vg:summary", { detail: { key: "instagram", items: [
-        [contatti.length, "Locali in lista", "s-all"], [c.messaggio, "Messaggi inviati", "s-sent"],
-        [c.appuntamento, "Appuntamenti", "s-wait7"], [c.contratto, "Privacy firmate", "s-ok"]] } }));
-    })();
-    // Contatori per fase (della categoria scelta)
-    var inCat = contatti.filter(function (r) { return r.categoria === filtroCat; });
+      grp.append(grid);
+      box.append(grp);
+    });
+
+    $("ig-count").textContent = contatti.length
+      ? nf.format(contatti.length) + " attività · " + tot.contratto + " con privacy firmata"
+      : "";
+
+    // Fasi della categoria scelta (si toccano per filtrare)
+    var inCat = filtroCat ? contatti.filter(function (r) { return r.categoria === filtroCat; }) : contatti;
+    $("ig-sel").textContent = filtroCat ? CAT[filtroCat].label : "Tutte le attività";
     var funnel = $("ig-funnel");
     funnel.replaceChildren();
     FASI.forEach(function (f) {
-      // "Messaggio inviato" conta anche chi poi è andato avanti
-      var idx = FASI.indexOf(f);
-      var n = inCat.filter(function (r) {
-        var i = FASI.findIndex(function (x) { return x.key === faseDi(r); });
-        return f.key === "da_contattare" ? i === 0 : i >= idx;
-      }).length;
+      var n = inCat.filter(function (r) { return inFase(r, f.key); }).length;
       var b = el("button", "stat " + f.cls + (filtroFase === f.key ? " active" : ""));
       b.type = "button";
       b.append(el("strong", null, String(n)), el("span", null, f.label));
@@ -199,34 +278,21 @@
       funnel.append(b);
     });
 
-    // Categorie
-    var cats = $("ig-cats");
-    cats.replaceChildren();
-    Object.keys(CAT).forEach(function (k) {
-      var n = contatti.filter(function (r) { return r.categoria === k; }).length;
-      var c = el("button", "chip" + (filtroCat === k ? " active" : ""), CAT[k].label + " (" + n + ")");
-      c.type = "button";
-      c.style.setProperty("--c", CAT[k].color);
-      c.addEventListener("click", function () { filtroCat = k; filtroFase = null; renderContatti(); });
-      cats.append(c);
-    });
-    $("ig-count").textContent = contatti.length
-      ? nf.format(contatti.length) + " locali · " + contatti.filter(function (r) { return r.contratto_at; }).length + " con privacy firmata"
-      : "";
-
     // Lista
     var q = $("ig-search").value.trim().toLowerCase();
+    var canale = $("ig-canale").value;
     var list = inCat.filter(function (r) {
-      if (q && (r.nome + " " + (r.instagram || "")).toLowerCase().indexOf(q) < 0) return false;
-      if (!filtroFase) return true;
-      var i = FASI.findIndex(function (x) { return x.key === faseDi(r); });
-      var j = FASI.findIndex(function (x) { return x.key === filtroFase; });
-      return filtroFase === "da_contattare" ? i === 0 : i >= j;
+      if (q && [r.nome, r.instagram, r.email, r.telefono, r.indirizzo, r.note].join(" ").toLowerCase().indexOf(q) < 0) return false;
+      if (canale && r.canale !== canale) return false;
+      return !filtroFase || inFase(r, filtroFase);
     });
     var ul = $("ig-list");
     ul.replaceChildren();
     list.forEach(function (r) { ul.append(card(r)); });
     $("ig-empty").hidden = list.length > 0;
+    $("ig-shown").textContent = list.length === inCat.length
+      ? list.length + " attività"
+      : list.length + " di " + inCat.length + " attività";
   }
 
   function card(r) {
@@ -234,24 +300,49 @@
     var top = el("div", "ig-top");
     var title = el("div", "card-title");
     title.append(el("h3", null, r.nome));
+    var sub = el("div", "cc-sub");
+    if (!filtroCat && CAT[r.categoria]) {
+      var t = el("span", "cc-cat-tag", CAT[r.categoria].one);
+      t.style.setProperty("--c", CAT[r.categoria].color);
+      sub.append(t);
+    }
     var h = handle(r.instagram);
     if (h) {
       var a = el("a", "ig-handle", "@" + h);
       a.href = "https://instagram.com/" + encodeURIComponent(h);
       a.target = "_blank"; a.rel = "noopener";
-      title.append(a);
+      sub.append(a);
     }
-    var f = FASI.find(function (x) { return x.key === faseDi(r); });
-    var tag = el("span", "state-tag " + f.cls, f.label);
+    if (r.email) { var m = el("a", null, r.email); m.href = "mailto:" + r.email; sub.append(m); }
+    if (r.telefono) { var tl = el("a", null, r.telefono); tl.href = "tel:" + r.telefono.replace(/\s+/g, ""); sub.append(tl); }
+    if (r.indirizzo) sub.append(el("span", null, r.indirizzo));
+    if (sub.childNodes.length) title.append(sub);
+    var f = faseDi(r);
+    var tag = el("span", "state-tag " + FASI.find(function (x) { return x.key === f; }).cls, FASE_TAG[f]);
     top.append(title, tag);
     li.append(top);
 
     var steps = el("div", "ig-steps");
 
-    // 1. Messaggio
-    steps.append(step("Messaggio inviato", r.messaggio_at ? fmtDate(r.messaggio_at) : null,
-      r.messaggio_at ? "Annulla" : "Segna inviato oggi",
-      function () { return salva(r, { messaggio_at: r.messaggio_at ? null : new Date().toISOString() }); }));
+    // 1. Contattato (con il canale)
+    var st = el("div", "ig-step" + (r.messaggio_at ? " done" : ""));
+    st.append(el("b", null, "Contattato"));
+    if (r.messaggio_at) {
+      st.append(el("span", null, fmtDate(r.messaggio_at) + (r.canale ? " · " + CANALI[r.canale] : "")));
+      var un = el("button", "btn small ghost", "Annulla");
+      un.type = "button";
+      un.addEventListener("click", function () { salva(r, { messaggio_at: null, canale: null }); });
+      st.append(un);
+    } else {
+      var ch = el("select");
+      Object.keys(CANALI).forEach(function (k) { var o = el("option", null, CANALI[k]); o.value = k; ch.append(o); });
+      if (!h && r.email) ch.value = "email";
+      var go = el("button", "btn small", "Segna contattato oggi");
+      go.type = "button";
+      go.addEventListener("click", function () { salva(r, { messaggio_at: new Date().toISOString(), canale: ch.value }); });
+      st.append(ch, go);
+    }
+    steps.append(st);
 
     // 2. Appuntamento (data/ora + di persona o video)
     var ap = el("div", "ig-step" + (r.appuntamento_at ? " done" : ""));
@@ -288,12 +379,16 @@
       function () { return salva(r, { contratto_at: r.contratto_at ? null : new Date().toISOString() }); }));
     li.append(steps);
 
-    // Note + elimina
+    // Note, Instagram + elimina
     var foot = el("div", "ig-foot");
     var note = el("input", "ig-note");
     note.placeholder = "Note (es. parlato con Marco, richiamare lunedì)";
     note.value = r.note || "";
     note.addEventListener("change", function () { salva(r, { note: note.value.trim() || null }); });
+    var ig = el("input", "cc-ig");
+    ig.placeholder = "@instagram";
+    ig.value = h ? "@" + h : "";
+    ig.addEventListener("change", function () { salva(r, { instagram: handle(ig.value) }); });
     var del = el("button", "btn small ghost", "Elimina");
     del.type = "button";
     del.addEventListener("click", async function () {
@@ -303,7 +398,7 @@
       contatti = contatti.filter(function (x) { return x.id !== r.id; });
       renderContatti();
     });
-    foot.append(note, del);
+    foot.append(note, ig, del);
     li.append(foot);
     return li;
   }
@@ -319,7 +414,7 @@
     return d;
   }
 
-  async function aggiungi(righe) {
+  async function aggiungi(righe, selCat) {
     var esistenti = new Set(contatti.map(function (r) { return r.categoria + "|" + r.nome.toLowerCase(); }));
     var nuove = righe.filter(function (r) {
       var k = r.categoria + "|" + r.nome.toLowerCase();
@@ -330,16 +425,47 @@
     var res = await db.from("contatti_instagram").insert(nuove).select();
     if (res.error) throw res.error;
     contatti = contatti.concat(res.data || []).sort(function (a, b) { return a.nome.localeCompare(b.nome, "it"); });
-    filtroCat = nuove[0].categoria;
+    if (selCat !== false) filtroCat = nuove[0].categoria;
     renderContatti();
     return { aggiunti: nuove.length, doppi: righe.length - nuove.length };
   }
 
+  // Le strutture dell'elenco "Inviti email" (agriturismi, hotel, B&B...)
+  function catDaTipo(t) {
+    var v = String(t || "").toLowerCase().trim();
+    if (/agri/.test(v)) return "agriturismo";
+    if (/b\s*&\s*b|bed|breakfast|^bnb$/.test(v)) return "bnb";
+    if (/hotel|albergo|resid/.test(v)) return "hotel";
+    if (/affitta/.test(v)) return "affittacamere";
+    if (/casa|vacanz|appart/.test(v)) return "casa_vacanze";
+    if (/camp/.test(v)) return "campeggio";
+    return "altro";
+  }
+  async function importaStrutture() {
+    var res = await db.from("inviti_strutture").select("nome,tipo,email,telefono,indirizzo,prima_inviata_at");
+    if (res.error) throw res.error;
+    var righe = (res.data || []).map(function (s) {
+      return {
+        nome: s.nome, categoria: catDaTipo(s.tipo), email: s.email || null, telefono: s.telefono || null,
+        indirizzo: s.indirizzo || null, messaggio_at: s.prima_inviata_at || null,
+        canale: s.prima_inviata_at ? "email" : null
+      };
+    });
+    return aggiungi(righe, false);
+  }
+
   function setupContatti() {
     var sel = $("ig-add-cat");
-    Object.keys(CAT).forEach(function (k) {
-      var o = el("option", null, CAT[k].one); o.value = k; sel.append(o);
+    ["Mangiare e bere", "Dormire", "Altro"].forEach(function (g) {
+      var og = el("optgroup"); og.label = g;
+      Object.keys(CAT).filter(function (k) { return CAT[k].gruppo === g; }).forEach(function (k) {
+        var o = el("option", null, CAT[k].one); o.value = k; og.append(o);
+      });
+      sel.append(og);
     });
+    var fc = $("ig-canale");
+    Object.keys(CANALI).forEach(function (k) { var o = el("option", null, "Contattati via " + CANALI[k]); o.value = k; fc.append(o); });
+    fc.addEventListener("change", renderContatti);
     $("ig-search").addEventListener("input", renderContatti);
     $("ig-add-form").addEventListener("submit", async function (e) {
       e.preventDefault();
@@ -362,6 +488,16 @@
         $("ig-import-result").textContent = "Aggiunti " + r.aggiunti + (r.doppi ? " · già presenti: " + r.doppi : "");
         $("ig-import-text").value = "";
       } catch (err) { toast("Errore: " + (err.message || err), true); }
+    });
+    $("ig-sync-btn").addEventListener("click", async function () {
+      var b = this; b.disabled = true;
+      try {
+        var r = await importaStrutture();
+        $("ig-import-result").textContent = r.aggiunti
+          ? "Aggiunte " + r.aggiunti + " strutture dall'elenco email" + (r.doppi ? " · già presenti: " + r.doppi : "")
+          : "Sono già tutte in lista";
+      } catch (err) { toast("Errore: " + (err.message || err), true); }
+      b.disabled = false;
     });
     $("ct-refresh").addEventListener("click", loadContenuti);
   }
