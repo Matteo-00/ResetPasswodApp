@@ -1164,6 +1164,20 @@ dialog p {
   overflow-wrap: anywhere;
 }
 
+/* Patrocinio del Comune: primo della lista, con un'etichetta */
+.sponsor-patronage .sponsor-tile {
+  box-shadow: 0 0 0 2px rgba(177, 59, 46, 0.45), 0 8px 20px rgba(22, 43, 61, 0.08);
+}
+.sponsor-tag {
+  font: 700 11px/1 var(--sans, "Inter", sans-serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--rosso, #b13b2e);
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+
 .sponsor-skeleton {
   height: 178px;
   border-radius: var(--radius);

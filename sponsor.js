@@ -14,8 +14,9 @@
     { table: "ristoranti" },
     { table: "bar" },
     { table: "hotel" },
-    // agriturismi, B&B, street food, botteghe e impianti sportivi
-    { table: "luoghi", filter: "&tipo=in.(agriturismo,bnb,streetfood,negozio,sport)" }
+    // agriturismi, B&B, pub, gelaterie, drink room, street food, botteghe,
+    // impianti sportivi e discoteche
+    { table: "luoghi", filter: "&tipo=in.(agriturismo,bnb,pub,gelateria,drinkroom,streetfood,negozio,sport,discoteca)" }
   ];
   var EMAIL = "info@visitgubbio.eu";
 
@@ -30,6 +31,21 @@
   var EXTRA = [
     { id: "extra-sima", nome: "SIMA", image_url: "img/sponsor/sima.png", sito_web: "https://www.simafossato.it" }
   ];
+
+  // Il patrocinio del Comune di Gubbio: sempre il primo della lista.
+  var PATROCINIO = {
+    id: "patrocinio-comune",
+    nome: "Comune di Gubbio",
+    image_url: "img/patrocinio-comune-gubbio.png",
+    sito_web: "https://www.comune.gubbio.pg.it/",
+    patrocinio: true,
+    descrizioni: {
+      it: "Visit Gubbio è realizzata con il patrocinio del Comune di Gubbio.",
+      en: "Visit Gubbio is made under the patronage of the Municipality of Gubbio.",
+      de: "Visit Gubbio entsteht unter der Schirmherrschaft der Stadt Gubbio.",
+      fr: "Visit Gubbio est réalisée sous le patronage de la commune de Gubbio."
+    }
+  };
 
   var TEXTS = {
     it: {
@@ -47,7 +63,8 @@
       joinSubject: "Voglio sostenere Visit Gubbio",
       tagline: "Scopri. Vivi. Ricorda.",
       privacy: "Privacy",
-      terms: "Termini e condizioni"
+      terms: "Termini e condizioni",
+      patronageTag: "Patrocinio"
     },
     en: {
       title: "Our supporters · Visit Gubbio",
@@ -64,7 +81,8 @@
       joinSubject: "I would like to support Visit Gubbio",
       tagline: "Discover. Live. Remember.",
       privacy: "Privacy",
-      terms: "Terms and conditions"
+      terms: "Terms and conditions",
+      patronageTag: "Patronage"
     },
     de: {
       title: "Unsere Unterstützer · Visit Gubbio",
@@ -81,7 +99,8 @@
       joinSubject: "Ich möchte Visit Gubbio unterstützen",
       tagline: "Entdecken. Erleben. Erinnern.",
       privacy: "Datenschutz",
-      terms: "Nutzungsbedingungen"
+      terms: "Nutzungsbedingungen",
+      patronageTag: "Schirmherrschaft"
     },
     fr: {
       title: "Nos soutiens · Visit Gubbio",
@@ -98,7 +117,8 @@
       joinSubject: "Je souhaite soutenir Visit Gubbio",
       tagline: "Découvrir. Vivre. Se souvenir.",
       privacy: "Confidentialité",
-      terms: "Conditions d'utilisation"
+      terms: "Conditions d'utilisation",
+      patronageTag: "Patronage"
     }
   };
 
@@ -186,6 +206,7 @@
   }
 
   function description(sponsor) {
+    if (sponsor.descrizioni) return sponsor.descrizioni[current] || sponsor.descrizioni.it;
     var t = translations[current] && translations[current][sponsor.id];
     var text = t && typeof t.descrizione === "string" ? t.descrizione.trim() : "";
     return text || (sponsor.descrizione || "").trim();
@@ -261,6 +282,14 @@
       name.className = "sponsor-name";
       name.textContent = sponsor.nome;
       button.appendChild(name);
+
+      if (sponsor.patrocinio) {
+        li.classList.add("sponsor-patronage");
+        var tag = document.createElement("span");
+        tag.className = "sponsor-tag";
+        tag.textContent = TEXTS[current].patronageTag;
+        button.appendChild(tag);
+      }
 
       button.addEventListener("click", function () { openSponsor(sponsor); });
       li.appendChild(button);
@@ -379,9 +408,10 @@
       .filter(function (row) { return row.nome && row.nome.trim() && isShown(row.nome); })
       .concat(EXTRA)
       .sort(function (a, b) { return a.nome.localeCompare(b.nome, "it"); });
+    sponsors.unshift(PATROCINIO);
     return loadTranslations(current);
   }).catch(function () {
-    sponsors = EXTRA.slice();
+    sponsors = [PATROCINIO].concat(EXTRA);
     if (!sponsors.length) loadFailed = true;
   }).then(render);
 })();
