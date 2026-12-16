@@ -44,6 +44,7 @@
     $("login-view").hidden = true;
     $("app-view").hidden = false;
     loadStats();
+    loadVisite();
     // Sezioni "Contenuti nell'app", "Contatti" (contatti.js) e "Iscrizioni" (iscritti.js)
     document.dispatchEvent(new CustomEvent("vg:admin", { detail: { db: db, toast: toast } }));
   }
@@ -133,6 +134,67 @@
       [{ label: "Utenti", color: COL_UTENTI, giorni: ut.giorni }]);
   }
 
+  // ============================================================ visite sito
+  var COL_VISITE = "#257de0";
+  var NOMI_PAGINE = { home: "Home", sponsor: "Sostenitori", "chi-siamo": "Chi siamo", privacy: "Privacy", termini: "Termini" };
+  var nomiLingue = null;
+  try { nomiLingue = new Intl.DisplayNames(["it"], { type: "language" }); } catch (e) {}
+  function nomeLingua(c) {
+    if (c === "?") return "Non indicata";
+    try { var n = nomiLingue && nomiLingue.of(c); if (n) return n.charAt(0).toUpperCase() + n.slice(1); } catch (e) {}
+    return c.toUpperCase();
+  }
+
+  async function loadVisite() {
+    $("vs-refresh").disabled = true;
+    $("vs-updated").textContent = "Caricamento…";
+    try {
+      var res = await db.rpc("visite_sito_riepilogo");
+      if (res.error) throw new Error(res.error.message);
+      renderVisite(res.data);
+    } catch (e) {
+      $("vs-updated").textContent = "Visite non disponibili: " + (e.message || e);
+    } finally {
+      $("vs-refresh").disabled = false;
+    }
+  }
+  $("vs-refresh").addEventListener("click", loadVisite);
+
+  function listaBarre(fig, title, righe, nome) {
+    fig.textContent = "";
+    fig.appendChild(el("figcaption", "as-ctitle", title));
+    if (!righe.length) { fig.appendChild(el("p", "as-empty", "Ancora nessuna visita.")); return; }
+    var tot = righe.reduce(function (a, r) { return a + r.n; }, 0);
+    var max = righe[0].n;
+    var ul = el("ul", "vs-list");
+    righe.forEach(function (r) {
+      var li = el("li", "vs-row");
+      li.appendChild(el("span", "vs-name", nome(r.nome)));
+      var bar = el("span", "vs-bar"); var fill = el("span", "vs-fill");
+      fill.style.width = Math.max(2, Math.round(r.n / max * 100)) + "%";
+      bar.appendChild(fill); li.appendChild(bar);
+      li.appendChild(el("span", "vs-num", nf.format(r.n) + " · " + Math.round(r.n / tot * 100) + "%"));
+      ul.appendChild(li);
+    });
+    fig.appendChild(ul);
+  }
+
+  function renderVisite(d) {
+    var box = $("vs-tiles");
+    box.textContent = "";
+    box.appendChild(tile("", "Oggi", nf.format(d.oggi)));
+    box.appendChild(tile("", "Ultimi 7 giorni", nf.format(d.ultimi7)));
+    box.appendChild(tile("", "Ultimi 30 giorni", nf.format(d.ultimi30)));
+    box.appendChild(tile("total", "Totale", nf.format(d.totale),
+      d.dal ? "dal " + new Date(d.dal + "T12:00:00").toLocaleDateString("it-IT") : "il conteggio è appena partito"));
+    barChart($("chart-visite"), "Pagine viste al giorno · ultimi 30 giorni",
+      [{ label: "Visite", color: COL_VISITE, giorni: d.giorni || [] }]);
+    listaBarre($("vs-pagine"), "Pagine più viste · ultimi 30 giorni", d.pagine || [], function (n) { return NOMI_PAGINE[n] || n; });
+    listaBarre($("vs-lingue"), "Lingua del browser · ultimi 30 giorni", d.lingue || [], nomeLingua);
+    $("vs-updated").textContent = "Aggiornato alle " +
+      new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  }
+
   function emptyChart(fig, title, text) {
     fig.textContent = "";
     fig.appendChild(el("figcaption", "as-ctitle", title));
@@ -197,7 +259,8 @@
         svg.appendChild(svgEl("path", { d: path, fill: p.s.color }));
         yBase = y;
       });
-      if (i % 2 === (giorni.length - 1) % 2) {
+      var ogni = giorni.length > 16 ? 5 : 2;      // etichette: una ogni 2 giorni (o 5 se sono tanti)
+      if (i % ogni === (giorni.length - 1) % ogni) {
         var lx = svgEl("text", { x: L + i * step + step / 2, y: H - 6, class: "as-axis", "text-anchor": "middle" });
         lx.textContent = ddmm(d);
         svg.appendChild(lx);
@@ -229,7 +292,7 @@
     wrap.appendChild(tip);
     fig.appendChild(wrap);
     var somma = tot.reduce(function (a, b) { return a + b; }, 0);
-    fig.appendChild(el("p", "as-csum", "Totale nei 14 giorni: " + nf.format(somma)));
+    fig.appendChild(el("p", "as-csum", "Totale nei " + giorni.length + " giorni: " + nf.format(somma)));
   }
 
   function showLogin(error) {

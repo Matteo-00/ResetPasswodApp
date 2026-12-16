@@ -481,3 +481,14 @@ body.k-lock { overflow: hidden; }
   .k-sheet-box { width: 480px; max-height: none; height: 100%; border-radius: 18px 0 0 18px; animation-name: k-left; }
   @keyframes k-left { from { transform: translateX(40px); opacity: .4; } }
 }
+
+/* Visite sito */
+.vs-wide { grid-column: 1 / -1; }
+.vs-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.vs-row { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 10px; font-size: 13.5px; }
+.vs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-bar { height: 10px; border-radius: 5px; background: rgba(37, 125, 224, 0.12); overflow: hidden; }
+.vs-fill { display: block; height: 100%; border-radius: 5px; background: #257de0; }
+.vs-num { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vs-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+@media (min-width: 700px) { .vs-charts { grid-template-columns: 1fr 1fr; } }
