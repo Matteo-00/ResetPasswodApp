@@ -18,7 +18,8 @@
   const SUPABASE_ANON_KEY =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb2dsaXZiYWtqeXhzem9ydWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwNDA0NTcsImV4cCI6MjA4ODYxNjQ1N30.ICFTE2V6Y62BjT2gagazjLvyW8RZIZUji_D575hC5sY";
 
-  const MIN_PASSWORD_LENGTH = 6;
+  // Stesso valore nell'app (password_check_service.dart) e su Supabase.
+  const MIN_PASSWORD_LENGTH = 8;
   // Tempo massimo di attesa per la verifica del link di recovery
   const RECOVERY_TIMEOUT_MS = 4000;
 
@@ -109,9 +110,15 @@
   // abilitare/disabilitare il bottone, senza mostrare errori invasivi
   // finché non prova a inviare.
   // ------------------------------------------------------------
+  // L'app toglie gli spazi all'inizio e alla fine della password al login:
+  // vanno tolti anche qui, altrimenti la password nuova non funzionerebbe.
+  function newPassword() {
+    return passwordInput.value.trim();
+  }
+
   function isFormValid() {
-    const password = passwordInput.value;
-    const confirm = passwordConfirmInput.value;
+    const password = newPassword();
+    const confirm = passwordConfirmInput.value.trim();
 
     return (
       password.length >= MIN_PASSWORD_LENGTH &&
@@ -124,8 +131,8 @@
     clearFieldErrors();
     let valid = true;
 
-    const password = passwordInput.value;
-    const confirm = passwordConfirmInput.value;
+    const password = newPassword();
+    const confirm = passwordConfirmInput.value.trim();
 
     if (!password) {
       errorPassword.textContent = "Inserisci la nuova password.";
@@ -170,8 +177,34 @@
     return factor ? factor.id : null;
   }
 
-  function mfaText(key, fallback) {
+  function pageText(key, fallback) {
     return window.vgI18n ? window.vgI18n.t(key) : fallback;
+  }
+
+  // ------------------------------------------------------------
+  // Password rubate (Have I Been Pwned)
+  // La password non esce dal browser: si inviano solo i primi 5 caratteri
+  // della sua impronta SHA-1. Se il servizio non risponde non si blocca nulla.
+  // ------------------------------------------------------------
+  async function isLeakedPassword(password) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 4000);
+    try {
+      const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password));
+      const hash = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+      const res = await fetch("https://api.pwnedpasswords.com/range/" + hash.slice(0, 5), {
+        signal: abort.signal,
+        referrerPolicy: "no-referrer",
+      });
+      if (!res.ok) return false;
+      const suffix = hash.slice(5) + ":";
+      return (await res.text()).split("\n").some((line) => line.startsWith(suffix));
+    } catch (err) {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   form.addEventListener("submit", async (event) => {
@@ -182,6 +215,17 @@
     setSubmitting(true);
 
     try {
+      if (await isLeakedPassword(newPassword())) {
+        errorPassword.textContent = pageText(
+          "errLeaked",
+          "Questa password è in un elenco pubblico di password rubate su altri siti. Scegline un'altra."
+        );
+        setSubmitting(false);
+        updateSubmitState();
+        passwordInput.focus();
+        return;
+      }
+
       const factorId = await pendingMfaFactor();
       if (factorId) {
         mfaBlock.hidden = false;
@@ -192,7 +236,7 @@
         if (!code || mfaError) {
           if (mfaError && !mfaError.status) throw mfaError;
           errorMfa.textContent = mfaError
-            ? mfaText("errMfa", "Codice non corretto: scrivi quello che vedi adesso nell'app.")
+            ? pageText("errMfa", "Codice non corretto: scrivi quello che vedi adesso nell'app.")
             : "";
           setSubmitting(false);
           updateSubmitState();
@@ -202,7 +246,7 @@
       }
 
       const { error } = await supabaseClient.auth.updateUser({
-        password: passwordInput.value,
+        password: newPassword(),
       });
 
       if (error) throw error;
