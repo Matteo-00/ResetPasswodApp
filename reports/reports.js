@@ -31,6 +31,114 @@
     return e;
   }
 
+  // ------------------------------------------------------------ verifica in due passaggi
+  // Tre casi:
+  //  - codice già attivato: va scritto a ogni nuovo accesso;
+  //  - non attivato e database che non lo pretende ancora: si propone, con "Più tardi";
+  //  - non attivato e database che lo pretende: va attivato per entrare.
+  var fattore = null;          // id del fattore da verificare
+  var codiceRimandato = false; // "Più tardi", vale fino alla ricarica della pagina
+
+  /** True se si può entrare; altrimenti mostra il modulo giusto e torna false. */
+  async function codiceInserito() {
+    var aal = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal.data && aal.data.currentLevel === "aal2") return true;
+    // Il server (non la sessione salvata) dice quali codici sono attivi.
+    var lista = await db.auth.mfa.listFactors();
+    if (lista.error) {
+      showLogin("Non riesco a controllare la verifica in due passaggi. Riprova ad accedere.");
+      return false;
+    }
+    var attivi = lista.data.totp.filter(function (f) { return f.status === "verified"; });
+    if (attivi.length) {
+      fattore = attivi[0].id;
+      mostraCodice(false, false);
+      return false;
+    }
+    // Attivazioni lasciate a metà: si tolgono, altrimenti la nuova non parte.
+    for (var f of lista.data.all) {
+      if (f.status !== "verified") await db.auth.mfa.unenroll({ factorId: f.id });
+    }
+    var giaAdmin = await db.rpc("is_admin");
+    var nuovo = await db.auth.mfa.enroll({
+      factorType: "totp", issuer: "Visit Gubbio", friendlyName: "Area riservata"
+    });
+    if (nuovo.error) {
+      if (giaAdmin.data === true) return true; // non ancora obbligatorio: non si blocca nessuno
+      showLogin("Non riesco ad attivare la verifica in due passaggi. Riprova tra poco.");
+      return false;
+    }
+    fattore = nuovo.data.id;
+    var qr = nuovo.data.totp.qr_code;
+    $("mfa-qr").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(qr.slice(qr.indexOf("<")));
+    $("mfa-secret").textContent = nuovo.data.totp.secret;
+    mostraCodice(true, giaAdmin.data === true);
+    return false;
+  }
+
+  function mostraCodice(attivazione, rimandabile) {
+    $("app-view").hidden = true;
+    $("login-view").hidden = false;
+    $("login-form").hidden = true;
+    $("mfa-form").hidden = false;
+    $("mfa-title").textContent = attivazione
+      ? "Attiva la verifica in due passaggi"
+      : "Scrivi il codice dell'app di autenticazione";
+    $("mfa-setup").hidden = !attivazione;
+    $("mfa-later").hidden = !rimandabile;
+    $("mfa-lost").hidden = attivazione;
+    $("mfa-error").hidden = true;
+    $("mfa-code").value = "";
+    $("mfa-code").focus();
+  }
+
+  /** Toglie dalla pagina il modulo del codice, con QR e chiave. */
+  function chiudiCodice() {
+    $("mfa-form").hidden = true;
+    $("mfa-qr").removeAttribute("src");
+    $("mfa-secret").textContent = "";
+    $("mfa-code").value = "";
+    fattore = null;
+  }
+
+  async function utenteCollegato() {
+    var res = await db.auth.getSession();
+    return res.data.session && res.data.session.user;
+  }
+
+  $("mfa-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var codice = $("mfa-code").value.replace(/\s/g, "");
+    var errore = $("mfa-error");
+    errore.hidden = true;
+    $("mfa-btn").disabled = true;
+    var res = await db.auth.mfa.challengeAndVerify({ factorId: fattore, code: codice });
+    $("mfa-btn").disabled = false;
+    if (res.error) {
+      errore.textContent = res.error.status
+        ? "Codice non corretto: scrivi quello che vedi adesso nell'app."
+        : "Errore di connessione. Riprova.";
+      errore.hidden = false;
+      $("mfa-code").select();
+      return;
+    }
+    chiudiCodice();
+    var user = await utenteCollegato();
+    if (user) showApp(user); else showLogin();
+  });
+
+  $("mfa-later").addEventListener("click", async function () {
+    codiceRimandato = true;
+    chiudiCodice();
+    var user = await utenteCollegato();
+    if (user) showApp(user); else showLogin();
+  });
+
+  $("mfa-cancel").addEventListener("click", async function () {
+    await db.auth.signOut();
+    showLogin();
+  });
+
   // ------------------------------------------------------------ accesso
   async function showApp(user) {
     // Solo gli admin: il ruolo si legge dalla tabella utenti.
@@ -40,6 +148,8 @@
       showLogin("Il tuo account non è un amministratore: questa pagina è riservata agli admin di Visit Gubbio.");
       return;
     }
+    // Verifica in due passaggi: prima il codice, poi i dati.
+    if (!codiceRimandato && !(await codiceInserito())) return;
     $("who").textContent = user.email;
     $("login-view").hidden = true;
     $("app-view").hidden = false;
@@ -298,6 +408,9 @@
   function showLogin(error) {
     $("app-view").hidden = true;
     $("login-view").hidden = false;
+    $("login-form").hidden = false;
+    chiudiCodice();
+    codiceRimandato = false;
     $("login-error").hidden = !error;
     $("login-error").textContent = error || "";
   }

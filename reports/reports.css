@@ -44,8 +44,8 @@ a { color: var(--rosso); }
   font-size: 14px;
   line-height: 1.5;
 }
-#login-form { display: grid; gap: 14px; margin-top: 18px; text-align: left; }
-#login-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 600; }
+#login-form, #mfa-form { display: grid; gap: 14px; margin-top: 18px; text-align: left; }
+#login-form label, #mfa-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 600; }
 input, select, textarea {
   font: inherit;
   padding: 11px 12px;
@@ -55,6 +55,12 @@ input, select, textarea {
   color: var(--blu);
   width: 100%;
 }
+#mfa-form h2 { font: 700 19px/1.3 "Lora", Georgia, serif; margin: 0; }
+#mfa-code { font-size: 22px; letter-spacing: 6px; text-align: center; }
+#mfa-qr { display: block; margin: 12px auto; }
+.mfa-steps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.mfa-hint { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.mfa-hint code { word-break: break-all; color: var(--blu); }
 .form-error { color: #b71c1c; font-size: 14px; margin: 0; }
 
 /* ---------------- bottoni ---------------- */

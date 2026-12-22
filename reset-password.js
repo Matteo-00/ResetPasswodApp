@@ -44,6 +44,9 @@
   const errorPassword = document.getElementById("error-password");
   const errorPasswordConfirm = document.getElementById("error-password-confirm");
   const errorGeneral = document.getElementById("error-general");
+  const mfaBlock = document.getElementById("mfa-block");
+  const mfaCodeInput = document.getElementById("mfa-code");
+  const errorMfa = document.getElementById("error-mfa");
   const submitBtn = document.getElementById("submit-btn");
   const submitLabel = document.getElementById("submit-label");
 
@@ -57,6 +60,7 @@
     errorPassword.textContent = "";
     errorPasswordConfirm.textContent = "";
     errorGeneral.textContent = "";
+    errorMfa.textContent = "";
   }
 
   function setSubmitting(isSubmitting) {
@@ -151,6 +155,25 @@
   passwordInput.addEventListener("input", updateSubmitState);
   passwordConfirmInput.addEventListener("input", updateSubmitState);
 
+  // ------------------------------------------------------------
+  // Verifica in due passaggi (amministratori)
+  // Supabase non lascia cambiare la password a chi ha attivato il codice
+  // finché non lo inserisce. Ritorna l'id del codice da verificare, o null
+  // se non serve.
+  // ------------------------------------------------------------
+  async function pendingMfaFactor() {
+    const { data: aal } = await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.currentLevel === "aal2") return null;
+    const { data, error } = await supabaseClient.auth.mfa.listFactors();
+    if (error) throw error;
+    const factor = data.totp.find((f) => f.status === "verified");
+    return factor ? factor.id : null;
+  }
+
+  function mfaText(key, fallback) {
+    return window.vgI18n ? window.vgI18n.t(key) : fallback;
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
@@ -159,6 +182,25 @@
     setSubmitting(true);
 
     try {
+      const factorId = await pendingMfaFactor();
+      if (factorId) {
+        mfaBlock.hidden = false;
+        const code = mfaCodeInput.value.replace(/\s/g, "");
+        const { error: mfaError } = code
+          ? await supabaseClient.auth.mfa.challengeAndVerify({ factorId, code })
+          : { error: null };
+        if (!code || mfaError) {
+          if (mfaError && !mfaError.status) throw mfaError;
+          errorMfa.textContent = mfaError
+            ? mfaText("errMfa", "Codice non corretto: scrivi quello che vedi adesso nell'app.")
+            : "";
+          setSubmitting(false);
+          updateSubmitState();
+          mfaCodeInput.focus();
+          return;
+        }
+      }
+
       const { error } = await supabaseClient.auth.updateUser({
         password: passwordInput.value,
       });
@@ -204,6 +246,15 @@
     if (resolved) return;
     resolved = true;
     showState(hasValidRecoverySession ? stateForm : stateInvalid);
+    if (hasValidRecoverySession) {
+      // Fuori dal callback di onAuthStateChange, che altrimenti si blocca.
+      // Se fallisce si ricontrolla comunque al momento dell'invio.
+      setTimeout(() => {
+        pendingMfaFactor()
+          .then((factorId) => { mfaBlock.hidden = !factorId; })
+          .catch(() => {});
+      }, 0);
+    }
   }
 
   async function initRecoveryCheck() {

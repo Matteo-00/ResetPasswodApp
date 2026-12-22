@@ -32,6 +32,29 @@
       <button type="submit" class="btn primary" id="login-btn">Accedi</button>
       <p class="form-error" id="login-error" hidden></p>
     </form>
+
+    <!-- Verifica in due passaggi: codice dell'app di autenticazione -->
+    <form id="mfa-form" autocomplete="off" hidden>
+      <h2 id="mfa-title"></h2>
+      <div id="mfa-setup" hidden>
+        <ol class="mfa-steps">
+          <li>Installa sul telefono <strong>Google Authenticator</strong> (o un'altra app di autenticazione).</li>
+          <li>Nell'app tocca <strong>+</strong> e inquadra questo codice QR.</li>
+          <li>Scrivi qui sotto il codice di 6 cifre che compare.</li>
+        </ol>
+        <img id="mfa-qr" width="200" height="200" alt="Codice QR da inquadrare con l'app di autenticazione" />
+        <p class="mfa-hint">Se non puoi inquadrarlo, inserisci nell'app questa chiave: <code id="mfa-secret"></code></p>
+        <p class="mfa-hint">Se hai un secondo telefono, inquadra lo stesso QR anche con quello: ti servirà se perdi il primo. Non mandare a nessuno il QR o la chiave.</p>
+      </div>
+      <label>Codice di 6 cifre
+        <input type="text" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required />
+      </label>
+      <button type="submit" class="btn primary" id="mfa-btn">Conferma</button>
+      <button type="button" class="btn ghost" id="mfa-later" hidden>Più tardi</button>
+      <button type="button" class="btn ghost" id="mfa-cancel">Esci</button>
+      <p class="mfa-hint" id="mfa-lost">Hai perso il telefono? Chiedi a chi gestisce Supabase di togliere il vecchio codice.</p>
+      <p class="form-error" id="mfa-error" hidden></p>
+    </form>
   </main>
 
   <!-- ====================== GESTIONE ====================== -->
