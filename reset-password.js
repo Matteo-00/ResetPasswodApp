@@ -23,9 +23,20 @@
   // Tempo massimo di attesa per la verifica del link di recovery
   const RECOVERY_TIMEOUT_MS = 4000;
 
+  // Con i dati dei siti bloccati nel browser sessionStorage dà errore: senza,
+  // la libreria tiene la sessione in memoria.
+  function tabStorage() {
+    try { return window.sessionStorage; } catch (err) { return undefined; }
+  }
+
   const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
       detectSessionInUrl: true,
+      // Sessione solo di questa scheda e separata da /reports: chi è già
+      // collegato lì non apre questa pagina senza il link dell'email, e
+      // l'accesso non resta salvato nel browser.
+      storage: tabStorage(),
+      storageKey: "vg-reset",
       persistSession: true,
       autoRefreshToken: true,
     },
